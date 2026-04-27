@@ -1,0 +1,3960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Darcy–Weisbach · Pressure Drop Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Cormorant+Garamond:ital,wght@0,300;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:        #f5f2ec;
+  --bg2:       #ede9e0;
+  --bg3:       #e4dfd3;
+  --ink:       #1a1714;
+  --ink2:      #4a443c;
+  --ink3:      #8a8078;
+  --rule:      #cdc8be;
+  --accent:    #b5470a;
+  --accent2:   #1a6b4a;
+  --accent3:   #1a4a7a;
+  --warn:      #9a6b00;
+  --err:       #8a1a1a;
+  --card:      #faf8f4;
+  --shadow:    rgba(26,23,20,0.08);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* grain overlay */
+body::after {
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+  pointer-events:none;
+  z-index:1000;
+  opacity:0.4;
+}
+
+/* LAYOUT */
+.page {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  grid-template-rows: auto 1fr;
+  min-height: 100vh;
+}
+
+/* TOP BAR */
+.topbar {
+  grid-column: 1/-1;
+  border-bottom: 1px solid var(--rule);
+  padding: 16px 32px;
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  background: var(--card);
+}
+
+.topbar-title {
+  font-family: 'Cormorant Garamond', serif;
+  font-weight: 300;
+  font-size: 22px;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+}
+.topbar-title em { font-style: italic; color: var(--accent); }
+
+.topbar-sub {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+
+.topbar-version {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--ink3);
+  letter-spacing: 0.1em;
+  border: 1px solid var(--rule);
+  padding: 3px 10px;
+}
+
+/* LEFT PANEL — INPUTS */
+.panel-left {
+  border-right: 1px solid var(--rule);
+  background: var(--card);
+  overflow-y: auto;
+  padding: 28px 28px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* RIGHT PANEL — RESULTS */
+.panel-right {
+  overflow-y: auto;
+  padding: 28px 32px 40px;
+  background: var(--bg);
+}
+
+/* INPUT GROUPS */
+.input-group {
+  margin-bottom: 28px;
+}
+
+.group-label {
+  font-size: 9px;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.group-label .dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 8px;
+  position: relative;
+}
+
+.field-label {
+  font-size: 11px;
+  color: var(--ink2);
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.field-label .sym {
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-size: 14px;
+  color: var(--accent);
+  min-width: 18px;
+}
+
+.field-input {
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+  border-right: none;
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  color: var(--ink);
+  padding: 7px 10px;
+  width: 110px;
+  text-align: right;
+  outline: none;
+  transition: border-color 0.15s, background 0.15s;
+  -moz-appearance: textfield;
+}
+.field-input::-webkit-outer-spin-button,
+.field-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.field-input:focus {
+  background: var(--bg);
+  border-color: var(--accent);
+  z-index: 1;
+}
+.field-input.invalid {
+  border-color: var(--err);
+  background: #fdf5f5;
+}
+.field-input.valid {
+  border-color: var(--accent2);
+}
+
+.field-unit {
+  background: var(--bg3);
+  border: 1px solid var(--rule);
+  font-size: 10px;
+  color: var(--ink3);
+  padding: 7px 8px;
+  white-space: nowrap;
+  min-width: 44px;
+  text-align: center;
+  letter-spacing: 0.05em;
+}
+
+/* Toggle row (V vs Q) */
+.toggle-row {
+  display: flex;
+  gap: 0;
+  margin-bottom: 10px;
+}
+.toggle-btn {
+  flex: 1;
+  padding: 7px 0;
+  border: 1px solid var(--rule);
+  background: var(--bg2);
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--ink3);
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s;
+  letter-spacing: 0.05em;
+}
+.toggle-btn:first-child { border-right: none; }
+.toggle-btn.active {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+
+/* Material preset */
+.preset-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.preset-btn {
+  font-family: 'DM Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  padding: 4px 8px;
+  border: 1px solid var(--rule);
+  background: var(--bg2);
+  color: var(--ink2);
+  cursor: pointer;
+  transition: all 0.15s;
+  text-transform: uppercase;
+}
+.preset-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--bg);
+}
+
+/* Fluid presets */
+.fluid-search-wrap {
+  position: relative;
+  margin-bottom: 6px;
+}
+.fluid-search {
+  width: 100%;
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--ink);
+  padding: 7px 10px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.fluid-search:focus { border-color: var(--accent3); }
+.fluid-search::placeholder { color: var(--ink3); }
+.fluid-dropdown {
+  width: 100%;
+  max-height: 220px;
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-top: none;
+  background: var(--card);
+  display: none;
+  position: absolute;
+  z-index: 50;
+  top: 100%;
+  left: 0;
+}
+.fluid-dropdown.open { display: block; }
+.fluid-option {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  color: var(--ink2);
+  cursor: pointer;
+  border-bottom: 1px solid var(--rule);
+  transition: background 0.1s;
+}
+.fluid-option:last-child { border-bottom: none; }
+.fluid-option:hover { background: var(--bg2); color: var(--ink); }
+.fluid-option.selected { background: rgba(26,74,122,0.07); color: var(--accent3); }
+.fluid-option .fo-name { font-size: 11px; }
+.fluid-option .fo-rho  { color: var(--ink3); font-size: 9px; letter-spacing: 0.05em; }
+.fluid-option .fo-mu   { color: var(--ink3); font-size: 9px; letter-spacing: 0.05em; }
+.fluid-selected-tag {
+  font-size: 9px;
+  color: var(--accent3);
+  letter-spacing: 0.08em;
+  margin-bottom: 8px;
+  padding: 3px 8px;
+  border: 1px solid rgba(26,74,122,0.2);
+  background: rgba(26,74,122,0.05);
+  display: none;
+}
+.fluid-selected-tag.show { display: block; }
+
+/* CALCULATE BUTTON */
+.calc-btn {
+  width: 100%;
+  padding: 14px;
+  background: var(--ink);
+  color: var(--bg);
+  border: none;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.2s;
+  margin-top: 8px;
+  position: relative;
+  overflow: hidden;
+}
+.calc-btn::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  background: var(--accent);
+  transform: translateX(-100%);
+  transition: transform 0.3s ease;
+}
+.calc-btn:hover::after { transform: translateX(0); }
+.calc-btn span { position: relative; z-index: 1; }
+.calc-btn:active { transform: scale(0.99); }
+
+.reset-btn {
+  width: 100%;
+  padding: 9px;
+  background: transparent;
+  color: var(--ink3);
+  border: 1px solid var(--rule);
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-top: 6px;
+}
+.reset-btn:hover { border-color: var(--ink); color: var(--ink); }
+
+/* ── RIGHT PANEL ── */
+.results-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 60vh;
+  text-align: center;
+  opacity: 0.4;
+}
+.results-empty .big {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 64px;
+  font-weight: 300;
+  color: var(--ink3);
+  line-height: 1;
+  margin-bottom: 12px;
+}
+.results-empty p {
+  font-size: 10px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink3);
+}
+
+.results-active { display: none; }
+.results-active.show { display: block; }
+.results-empty.hide { display: none; }
+
+/* Result cards */
+.result-section {
+  margin-bottom: 24px;
+  opacity: 1;
+}
+
+.rs-header {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rs-header::after {
+  content:'';
+  flex:1;
+  height:1px;
+  background: var(--rule);
+}
+
+.rs-body {
+  background: var(--card);
+  border: 1px solid var(--rule);
+}
+
+/* Key metric (ΔP) */
+.metric-big {
+  padding: 24px 28px;
+  border-bottom: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 8px;
+}
+.metric-label {
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  margin-bottom: 4px;
+}
+.metric-value {
+  font-family: 'Cormorant Garamond', serif;
+  font-weight: 600;
+  font-size: 52px;
+  line-height: 1;
+  color: var(--accent);
+  letter-spacing: -0.02em;
+}
+.metric-unit {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 22px;
+  font-weight: 300;
+  color: var(--ink3);
+  padding-bottom: 8px;
+}
+.metric-secondary {
+  padding: 10px 28px;
+  display: flex;
+  gap: 28px;
+  border-bottom: 1px solid var(--rule);
+}
+.ms-item { }
+.ms-val {
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.ms-lbl {
+  font-size: 9px;
+  color: var(--ink3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* Data rows */
+.data-row {
+  display: grid;
+  grid-template-columns: 180px 1fr auto;
+  align-items: center;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--rule);
+  gap: 8px;
+}
+.data-row:last-child { border-bottom: none; }
+.dr-key {
+  font-size: 10px;
+  color: var(--ink3);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dr-key .sym {
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-size: 13px;
+  color: var(--accent3);
+}
+.dr-val {
+  font-size: 12px;
+  color: var(--ink);
+  text-align: right;
+  font-weight: 500;
+}
+.dr-unit {
+  font-size: 10px;
+  color: var(--ink3);
+  min-width: 44px;
+  text-align: right;
+}
+
+/* Regime badge */
+.regime-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 500;
+}
+.regime-laminar { background: rgba(26,106,74,0.1); color: var(--accent2); border: 1px solid rgba(26,106,74,0.2); }
+.regime-turbulent { background: rgba(181,71,10,0.1); color: var(--accent); border: 1px solid rgba(181,71,10,0.2); }
+.regime-transitional { background: rgba(154,107,0,0.1); color: var(--warn); border: 1px solid rgba(154,107,0,0.2); }
+
+/* Friction method badge */
+.method-badge {
+  font-size: 9px;
+  padding: 2px 7px;
+  border: 1px solid var(--rule);
+  color: var(--ink3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Re bar */
+.re-bar-wrap {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.re-bar-label {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+.re-bar-track {
+  height: 6px;
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+  position: relative;
+  overflow: visible;
+}
+.re-bar-fill {
+  height: 100%;
+  transition: width 0.6s cubic-bezier(0.16,1,0.3,1);
+  position: relative;
+}
+.re-bar-fill.lam { background: var(--accent2); }
+.re-bar-fill.trans { background: var(--warn); }
+.re-bar-fill.turb { background: var(--accent); }
+.re-zone {
+  position: absolute;
+  top: 8px;
+  font-size: 8px;
+  color: var(--ink3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+/* Pressure breakdown bar */
+.breakdown-wrap {
+  padding: 14px 16px;
+}
+.breakdown-label {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+.breakdown-bar {
+  height: 24px;
+  display: flex;
+  border: 1px solid var(--rule);
+  overflow: hidden;
+}
+.bb-major {
+  background: var(--accent);
+  transition: width 0.6s cubic-bezier(0.16,1,0.3,1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  color: white;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bb-minor {
+  background: var(--accent3);
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  color: white;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+/* Warnings */
+.warn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.warn-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 11px;
+}
+.warn-item:last-child { border-bottom: none; }
+.warn-icon { flex-shrink: 0; font-size: 12px; margin-top: 1px; }
+.wi-warning .warn-icon { color: var(--warn); }
+.wi-info .warn-icon { color: var(--accent3); }
+.wi-error .warn-icon { color: var(--err); }
+.warn-text { color: var(--ink2); line-height: 1.5; }
+.warn-text strong { color: var(--ink); }
+
+/* Error state */
+.error-banner {
+  background: #fdf5f5;
+  border: 1px solid rgba(138,26,26,0.2);
+  padding: 16px 20px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+.error-banner .icon { color: var(--err); font-size: 16px; }
+.error-banner .msg { font-size: 12px; color: var(--err); line-height: 1.6; }
+
+/* Steps trace */
+.steps-trace {
+  font-size: 11px;
+  line-height: 1.8;
+  color: var(--ink2);
+  padding: 16px;
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+  font-family: 'DM Mono', monospace;
+  white-space: pre-wrap;
+}
+.steps-trace .step-head { color: var(--accent3); font-weight: 500; }
+.steps-trace .step-val  { color: var(--accent); }
+.steps-trace .step-warn { color: var(--warn); }
+.steps-trace .step-ok   { color: var(--accent2); }
+
+details {
+  margin-top: 8px;
+}
+summary {
+  font-size: 9px;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  cursor: pointer;
+  padding: 8px 0;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+summary::before {
+  content: '▶';
+  font-size: 7px;
+  transition: transform 0.2s;
+}
+details[open] summary::before { transform: rotate(90deg); }
+
+/* Tooltip */
+.tooltip-wrap { position: relative; }
+.tip {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--rule);
+  font-size: 8px;
+  color: var(--ink3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: help;
+  flex-shrink: 0;
+}
+.tip-box {
+  display: none;
+  position: absolute;
+  left: 20px;
+  top: -4px;
+  width: 220px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 10px;
+  line-height: 1.6;
+  padding: 8px 12px;
+  z-index: 100;
+  border: 1px solid var(--ink2);
+}
+.tip:hover + .tip-box,
+.tip-box:hover { display: block; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: var(--bg2); }
+::-webkit-scrollbar-thumb { background: var(--rule); }
+::-webkit-scrollbar-thumb:hover { background: var(--ink3); }
+
+/* Responsive collapse */
+@media (max-width: 720px) {
+  .page { grid-template-columns: 1fr; }
+  .panel-left { border-right: none; border-bottom: 1px solid var(--rule); }
+  .metric-value { font-size: 36px; }
+}
+
+.transition-range-box {
+  background: rgba(154,107,0,0.06);
+  border: 1px solid rgba(154,107,0,0.2);
+  padding: 12px 16px;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--warn);
+  line-height: 1.7;
+}
+
+/* ── Shape selector ── */
+.shape-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.shape-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 4px 6px;
+  border: 1px solid var(--rule);
+  background: var(--bg2);
+  color: var(--ink3);
+  font-family: 'DM Mono', monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: all 0.15s;
+  line-height: 1.2;
+  text-align: center;
+}
+.shape-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--bg); }
+.shape-btn.active { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+.shape-btn.active svg { stroke: var(--bg); }
+
+/* Formula hint */
+.shape-hint {
+  font-size: 10px;
+  color: var(--ink3);
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent3);
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  line-height: 1.8;
+  display: none;
+}
+.shape-hint.show { display: block; }
+.shape-hint em { font-style: italic; color: var(--accent3); font-family: 'Cormorant Garamond', serif; font-size: 12px; }
+
+/* Computed geo readout */
+.geo-computed {
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent2);
+  margin-top: 8px;
+  padding: 8px 12px;
+}
+.gc-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+}
+.gc-lbl {
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-size: 12px;
+  color: var(--accent3);
+  width: 28px;
+}
+.gc-val {
+  flex: 1;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--accent2);
+}
+.gc-unit { font-size: 9px; color: var(--ink3); }
+
+/* Moody chart */
+#res-moody { display: none; }
+#res-moody.show { display: block; }
+.pu-cell {
+  padding: 9px 14px;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.pu-cell:nth-child(3n) { border-right: none; }
+.pu-cell:nth-last-child(-n+3) { border-bottom: none; }
+.pu-val { font-size: 13px; font-weight: 500; color: var(--ink); }
+.pu-lbl { font-size: 9px; color: var(--ink3); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 1px; }
+
+.pu-cell {
+  padding: 9px 14px;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.pu-cell:nth-child(3n) { border-right: none; }
+.pu-cell:nth-last-child(-n+3) { border-bottom: none; }
+.pu-val { font-size: 13px; font-weight: 500; color: var(--ink); }
+.pu-lbl { font-size: 9px; color: var(--ink3); letter-spacing: 0.1em; text-transform: uppercase; margin-top: 1px; }
+
+/* ── NPS pipe selector ── */
+.nps-section { margin-top:8px; padding:10px 12px; background:var(--bg2); border:1px solid var(--rule); border-left:3px solid var(--accent3); display:none; }
+.nps-section.show { display:block; }
+.nps-label { font-size:9px; letter-spacing:0.15em; text-transform:uppercase; color:var(--ink3); margin-bottom:6px; }
+.nps-filters { display:flex; gap:4px; margin-bottom:6px; flex-wrap:wrap; }
+.nps-filter-btn { font-family:'DM Mono',monospace; font-size:9px; padding:3px 8px; border:1px solid var(--rule); background:var(--bg3); color:var(--ink3); cursor:pointer; transition:all 0.12s; }
+.nps-filter-btn.active, .nps-filter-btn:hover { background:var(--ink); color:var(--bg); border-color:var(--ink); }
+.nps-select { width:100%; font-family:'DM Mono',monospace; font-size:10px; background:var(--bg); border:1px solid var(--rule); color:var(--ink); padding:6px 8px; outline:none; cursor:pointer; }
+.nps-select:focus { border-color:var(--accent3); }
+.nps-info { margin-top:6px; font-size:9px; color:var(--accent2); font-family:'DM Mono',monospace; min-height:14px; }
+.nps-toggle-btn { width:100%; font-family:'DM Mono',monospace; font-size:9px; letter-spacing:0.1em; padding:5px 8px; border:1px dashed var(--accent3); background:transparent; color:var(--accent3); cursor:pointer; text-transform:uppercase; margin-top:6px; transition:all 0.15s; }
+.nps-toggle-btn:hover { background:var(--accent3); color:var(--bg); }
+
+/* ── D_opt section ── */
+.dopt-section {
+  margin-top: 16px;
+  border-top: 2px solid var(--rule);
+  padding-top: 14px;
+}
+.dopt-toggle {
+  width: 100%;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 9px 12px;
+  background: var(--surface2, #1a1e2a);
+  color: var(--accent3);
+  border: 1px solid var(--accent3);
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dopt-toggle:hover { background: var(--accent3); color: var(--bg); }
+.dopt-toggle .arrow { font-size: 10px; transition: transform 0.2s; }
+.dopt-toggle.open .arrow { transform: rotate(90deg); }
+
+.dopt-body {
+  display: none;
+  padding: 12px 4px 0;
+}
+.dopt-body.show { display: block; }
+
+.dopt-group-label {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--ink3);
+  margin: 12px 0 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dopt-group-label .dot {
+  width: 4px; height: 4px;
+  border-radius: 50%;
+  background: var(--accent3);
+}
+
+.dopt-field {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 0;
+  margin-bottom: 6px;
+}
+.dopt-field-label {
+  font-size: 10px;
+  color: var(--ink2);
+  padding: 6px 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.dopt-field-label .sym {
+  font-family: 'Cormorant Garamond', serif;
+  font-style: italic;
+  font-size: 13px;
+  color: var(--accent3);
+  min-width: 22px;
+}
+.dopt-input {
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+  border-right: none;
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  color: var(--ink);
+  padding: 6px 8px;
+  width: 95px;
+  text-align: right;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.dopt-input::-webkit-outer-spin-button,
+.dopt-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+.dopt-input:focus { border-color: var(--accent3); background: var(--bg); }
+.dopt-unit {
+  background: var(--bg3);
+  border: 1px solid var(--rule);
+  font-size: 9px;
+  color: var(--ink3);
+  padding: 6px 6px;
+  white-space: nowrap;
+  min-width: 42px;
+  text-align: center;
+}
+
+.dopt-calc-btn {
+  width: 100%;
+  padding: 11px;
+  background: var(--accent3);
+  color: var(--bg);
+  border: none;
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  margin-top: 12px;
+  transition: all 0.2s;
+}
+.dopt-calc-btn:hover { background: var(--blue, #1a4a7a); }
+
+/* D_opt result card */
+.dopt-result-card {
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent3);
+  margin-top: 8px;
+  padding: 12px 14px;
+  display: none;
+}
+.dopt-result-card.show { display: block; }
+.dopt-result-big {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 32px;
+  font-weight: 600;
+  color: var(--accent3);
+  line-height: 1;
+  margin-bottom: 6px;
+}
+.dopt-result-rows { font-size: 10px; line-height: 1.9; font-family: 'DM Mono', monospace; }
+.dopt-result-rows .dr-key { color: var(--ink3); }
+.dopt-result-rows .dr-val { color: var(--ink); font-weight: 500; }
+.dopt-result-rows .dr-lam { color: var(--accent2); }
+.dopt-result-rows .dr-turb { color: var(--accent3); }
+.dopt-error { color: var(--err); font-size: 10px; margin-top: 6px; font-family: 'DM Mono', monospace; }
+.dopt-iter-note { font-size: 9px; color: var(--ink3); margin-top: 4px; font-family: 'DM Mono', monospace; }
+
+.dopt-info-bar {
+  background: rgba(26,74,122,0.08);
+  border: 1px solid rgba(26,74,122,0.2);
+  border-left: 3px solid var(--accent3);
+  padding: 8px 10px;
+  font-size: 9.5px;
+  color: var(--accent3);
+  font-family: 'DM Mono', monospace;
+  margin-bottom: 10px;
+  line-height: 1.5;
+}
+
+/* ── Cp / C1 selector ── */
+.cp-selector-wrap {
+  background: rgba(26,74,122,0.06);
+  border: 1px solid rgba(26,74,122,0.18);
+  border-left: 3px solid var(--accent3);
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.cp-selector-title {
+  font-size: 9px; letter-spacing:0.15em; text-transform:uppercase;
+  color: var(--accent3); margin-bottom:8px; font-family:'DM Mono',monospace;
+}
+.cp-rating-grid {
+  display: grid; grid-template-columns: repeat(5,1fr); gap:3px; margin-bottom:8px;
+}
+.cp-rating-btn {
+  font-family:'DM Mono',monospace; font-size:8.5px; padding:5px 3px;
+  border:1px solid var(--rule); background:var(--bg3); color:var(--ink3);
+  cursor:pointer; text-align:center; transition:all 0.12s; line-height:1.3;
+}
+.cp-rating-btn:hover { border-color:var(--accent3); color:var(--accent3); background:var(--bg); }
+.cp-rating-btn.active { background:var(--accent3); color:var(--bg); border-color:var(--accent3); }
+
+.cp-row {
+  display:grid; grid-template-columns:1fr auto auto; align-items:center;
+  gap:0; margin-bottom:5px;
+}
+.cp-row-label {
+  font-size:10px; color:var(--ink2); display:flex; align-items:center; gap:5px;
+}
+.cp-row-label .sym { font-family:'Cormorant Garamond',serif; font-style:italic; font-size:13px; color:var(--accent3); min-width:20px; }
+.cp-val {
+  background:var(--bg2); border:1px solid var(--rule); border-right:none;
+  font-family:'DM Mono',monospace; font-size:11px; color:var(--accent3);
+  padding:5px 8px; width:90px; text-align:right; font-weight:500;
+}
+.cp-unit {
+  background:var(--bg3); border:1px solid var(--rule);
+  font-size:9px; color:var(--ink3); padding:5px 6px;
+  white-space:nowrap; min-width:50px; text-align:center;
+}
+.cp-note {
+  font-size:9px; color:var(--ink3); font-family:'DM Mono',monospace;
+  margin-top:4px; line-height:1.5;
+}
+.cp-autofill-note {
+  font-size:9px; color:var(--accent2); font-family:'DM Mono',monospace;
+  margin-top:4px;
+}
+
+.cp-step-label {
+  font-size:9px; letter-spacing:0.12em; text-transform:uppercase;
+  color:var(--accent3); margin:8px 0 5px; font-family:'DM Mono',monospace;
+  transition: opacity 0.2s;
+}
+.cp-diam-select {
+  width:100%; font-family:'DM Mono',monospace; font-size:10px;
+  background:var(--bg); border:1px solid var(--rule); color:var(--ink);
+  padding:6px 8px; outline:none; cursor:pointer; margin-bottom:8px;
+}
+.cp-diam-select:focus { border-color:var(--accent3); }
+.cp-diam-select:disabled { opacity:0.45; cursor:not-allowed; }
+.cp-result-rows { margin-top:4px; }
+
+/* ── Cpt annualized cost card ── */
+.cpt-card {
+  display: none;
+  margin-top: 10px;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent2);
+  padding: 14px;
+}
+.cpt-card.show { display: block; }
+.cpt-title {
+  font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--ink3); margin-bottom: 8px; font-family: 'DM Mono', monospace;
+}
+.cpt-eq {
+  font-size: 10px; color: var(--ink3); font-family: 'DM Mono', monospace;
+  background: var(--bg2); padding: 6px 10px; margin-bottom: 10px;
+  border-left: 2px solid var(--accent2); line-height: 1.6;
+}
+.cpt-big-row {
+  display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px;
+}
+.cpt-big-val {
+  font-family: 'Cormorant Garamond', serif; font-size: 38px; font-weight: 700;
+  color: var(--accent2); line-height: 1;
+}
+.cpt-big-unit {
+  font-family: 'DM Mono', monospace; font-size: 16px; color: var(--ink3);
+}
+.cpt-split {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px;
+}
+.cpt-half {
+  background: var(--bg2); padding: 10px; border: 1px solid var(--rule);
+  border-top: 2px solid var(--accent2);
+}
+.cpt-half-right { border-top-color: var(--accent3); }
+.cpt-half-label {
+  font-size: 8px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ink3); font-family: 'DM Mono', monospace; margin-bottom: 4px;
+}
+.cpt-half-val {
+  font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 700;
+  color: var(--accent2); line-height: 1;
+}
+.cpt-half-right .cpt-half-val { color: var(--accent3); }
+.cpt-half-unit {
+  font-family: 'DM Mono', monospace; font-size: 9px; color: var(--ink3);
+  margin-bottom: 4px;
+}
+.cpt-half-eq {
+  font-family: 'DM Mono', monospace; font-size: 8px; color: var(--ink3);
+  margin-top: 4px;
+}
+.cpt-rows {
+  font-size: 10px; font-family: 'DM Mono', monospace;
+  line-height: 2.0; border-top: 1px solid var(--rule); padding-top: 6px;
+}
+.cpt-rows .ck { color: var(--ink3); }
+.cpt-rows .cv { color: var(--ink); font-weight: 500; }
+
+/* ── Pipe Roughness section ── */
+.rough-section {
+  margin-top: 14px;
+  padding: 10px 12px;
+  background: var(--bg2);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+}
+.rough-section-title {
+  font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--ink3); margin-bottom: 8px; font-family: 'DM Mono', monospace;
+  display: flex; align-items: center; gap: 6px;
+}
+.rough-section-title span { color: var(--accent); }
+.rough-mat-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 3px; margin-bottom: 8px;
+}
+.rough-mat-btn {
+  font-family: 'DM Mono', monospace; font-size: 8.5px; padding: 5px 6px;
+  border: 1px solid var(--rule); background: var(--bg3); color: var(--ink3);
+  cursor: pointer; text-align: left; transition: all 0.12s; line-height: 1.3;
+}
+.rough-mat-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--bg); }
+.rough-mat-btn.active { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+.rough-mat-btn .mat-name { display: block; font-weight: 500; }
+.rough-mat-btn .mat-eps  { display: block; font-size: 7.5px; opacity: 0.75; margin-top: 1px; }
+.rough-field {
+  display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 0;
+}
+.rough-field-label {
+  font-size: 10px; color: var(--ink2); display: flex; align-items: center; gap: 5px;
+}
+.rough-field-label .sym {
+  font-family: 'Cormorant Garamond', serif; font-style: italic;
+  font-size: 14px; color: var(--accent); min-width: 18px;
+}
+.rough-field-note {
+  font-size: 9px; color: var(--ink3); font-family: 'DM Mono', monospace;
+  margin-top: 5px;
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-title">Darcy–<em>Weisbach</em></div>
+    <div class="topbar-sub">Pressure Drop Calculator</div>
+    <div class="topbar-version">v2.1 · Smooth Pipe · SI</div>
+  </header>
+
+  <!-- LEFT: INPUTS -->
+  <aside class="panel-left">
+
+    <!-- GEOMETRY -->
+    <div class="input-group">
+      <div class="group-label"><span class="dot"></span>Geometry</div>
+
+      <!-- Shape selector -->
+      <div class="shape-grid">
+        <button class="shape-btn active" id="shape-circle"  onclick="setShape('circle')">
+          <svg viewBox="0 0 32 32" width="20" height="20"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+          <span>Circular</span>
+        </button>
+        <button class="shape-btn" id="shape-square"  onclick="setShape('square')">
+          <svg viewBox="0 0 32 32" width="20" height="20"><rect x="5" y="5" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+          <span>Square</span>
+        </button>
+        <button class="shape-btn" id="shape-rect"    onclick="setShape('rect')">
+          <svg viewBox="0 0 32 32" width="20" height="20"><rect x="3" y="9" width="26" height="14" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>
+          <span>Rect. Duct</span>
+        </button>
+        <button class="shape-btn" id="shape-channel" onclick="setShape('channel')">
+          <svg viewBox="0 0 32 32" width="20" height="20"><polyline points="3,7 3,26 29,26 29,7" fill="none" stroke="currentColor" stroke-width="2.2"/><line x1="3" y1="7" x2="29" y2="7" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4,3"/></svg>
+          <span>Channel</span>
+        </button>
+        <button class="shape-btn" id="shape-annulus" onclick="setShape('annulus')">
+          <svg viewBox="0 0 32 32" width="20" height="20"><circle cx="16" cy="16" r="11" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="16" cy="16" r="5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          <span>Annulus</span>
+        </button>
+        <button class="shape-btn" id="shape-custom" onclick="setShape('custom')">
+          <svg viewBox="0 0 32 32" width="20" height="20"><rect x="4" y="10" width="24" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><text x="16" y="20" font-size="9" text-anchor="middle" fill="currentColor" font-family="monospace">?</text></svg>
+          <span>Custom</span>
+        </button>
+      </div>
+
+      <!-- Formula hint -->
+      <div class="shape-hint" id="shape-hint"></div>
+
+      <!-- Length always visible -->
+      <div class="field">
+        <div class="field-label">
+          <span class="sym">L</span><span>Length</span>
+          <div class="tooltip-wrap"><span class="tip">?</span><div class="tip-box">Total pipe / channel length along the flow path.</div></div>
+        </div>
+        <input class="field-input" id="inp-L" type="number" min="0" step="any" placeholder="—">
+        <div class="field-unit">m</div>
+      </div>
+
+      <!-- Circular: D + NPS selector -->
+      <div class="geo-row" id="geo-circle">
+        <div class="field">
+          <div class="field-label"><span class="sym">D</span><span>Diameter</span></div>
+          <input class="field-input" id="inp-D" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview(); clearNpsSelection()">
+          <div class="field-unit">m</div>
+        </div>
+        <button class="nps-toggle-btn" onclick="toggleNps()">&#8853; Select from NPS Standard Pipe Table</button>
+        <div class="nps-section" id="nps-section">
+          <div class="nps-label">Schedule Filter</div>
+          <div class="nps-filters" id="nps-filters"></div>
+          <select class="nps-select" id="nps-select" onchange="applyNpsPipe(this.value)" size="7"></select>
+          <div class="nps-info" id="nps-info"></div>
+        </div>
+      </div>
+
+      <!-- Square: a -->
+      <div class="geo-row" id="geo-square" style="display:none">
+        <div class="field">
+          <div class="field-label"><span class="sym">a</span><span>Side length</span></div>
+          <input class="field-input" id="inp-a" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview()">
+          <div class="field-unit">m</div>
+        </div>
+      </div>
+
+      <!-- Rectangular: a × b -->
+      <div class="geo-row" id="geo-rect" style="display:none">
+        <div class="field">
+          <div class="field-label"><span class="sym">a</span><span>Width</span></div>
+          <input class="field-input" id="inp-ra" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview()">
+          <div class="field-unit">m</div>
+        </div>
+        <div class="field">
+          <div class="field-label"><span class="sym">b</span><span>Height</span></div>
+          <input class="field-input" id="inp-rb" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview()">
+          <div class="field-unit">m</div>
+        </div>
+      </div>
+
+      <!-- Channel: b (width) × a (depth) -->
+      <div class="geo-row" id="geo-channel" style="display:none">
+        <div class="field">
+          <div class="field-label"><span class="sym">b</span><span>Bottom width</span></div>
+          <input class="field-input" id="inp-cb" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview()">
+          <div class="field-unit">m</div>
+        </div>
+        <div class="field">
+          <div class="field-label"><span class="sym">a</span><span>Water depth</span></div>
+          <input class="field-input" id="inp-ca" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview()">
+          <div class="field-unit">m</div>
+        </div>
+      </div>
+
+      <!-- Annulus: Do × Di -->
+      <div class="geo-row" id="geo-annulus" style="display:none">
+        <div class="field">
+          <div class="field-label"><span class="sym">D<sub>o</sub></span><span>Outer diameter</span></div>
+          <input class="field-input" id="inp-Do" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview()">
+          <div class="field-unit">m</div>
+        </div>
+        <div class="field">
+          <div class="field-label"><span class="sym">D<sub>i</sub></span><span>Inner diameter</span></div>
+          <input class="field-input" id="inp-Di" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview()">
+          <div class="field-unit">m</div>
+        </div>
+      </div>
+
+      <!-- Custom: direct Dh, A, P entry -->
+      <div class="geo-row" id="geo-custom" style="display:none">
+        <div class="field">
+          <div class="field-label"><span class="sym">D<sub>h</sub></span><span>Hydraulic diam.</span></div>
+          <input class="field-input" id="inp-cDh" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview()">
+          <div class="field-unit">m</div>
+        </div>
+        <div class="field">
+          <div class="field-label"><span class="sym">A</span><span>Flow area</span></div>
+          <input class="field-input" id="inp-cA" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview()">
+          <div class="field-unit">m²</div>
+        </div>
+        <div class="field">
+          <div class="field-label"><span class="sym">P</span><span>Wetted perim.</span></div>
+          <input class="field-input" id="inp-cP" type="number" min="0" step="any" placeholder="—" oninput="updateGeoPreview()">
+          <div class="field-unit">m</div>
+        </div>
+      </div>
+
+      <!-- Live computed A / P / Dh -->
+      <div class="geo-computed" id="geo-computed" style="display:none">
+        <div class="gc-row"><span class="gc-lbl">A</span><span class="gc-val" id="gc-A">—</span><span class="gc-unit">m²</span></div>
+        <div class="gc-row"><span class="gc-lbl">P</span><span class="gc-val" id="gc-P">—</span><span class="gc-unit">m</span></div>
+        <div class="gc-row"><span class="gc-lbl">D_h</span><span class="gc-val" id="gc-Dh">—</span><span class="gc-unit">m</span></div>
+        <div class="gc-row" id="gc-check" style="display:none;grid-column:1/-1;font-size:10px;padding:2px 0;"></div>
+      </div>
+    </div>
+
+    <!-- FLOW -->
+    <div class="input-group">
+      <div class="group-label"><span class="dot"></span>Flow Condition</div>
+      <div class="toggle-row">
+        <button class="toggle-btn active" id="btn-V" onclick="setFlowMode('V')">Velocity V</button>
+        <button class="toggle-btn" id="btn-Q" onclick="setFlowMode('Q')">Flow rate Q</button>
+      </div>
+      <div class="field" id="flow-field-V">
+        <div class="field-label">
+          <span class="sym">V</span>
+          <span>Velocity</span>
+        </div>
+        <input class="field-input" id="inp-V" type="number" min="0" step="any" placeholder="—">
+        <div class="field-unit">m/s</div>
+      </div>
+      <div class="field" id="flow-field-Q" style="display:none">
+        <div class="field-label">
+          <span class="sym">Q</span>
+          <span>Flow rate</span>
+        </div>
+        <input class="field-input" id="inp-Q" type="number" min="0" step="any" placeholder="—">
+        <div class="field-unit">m³/s</div>
+      </div>
+    </div>
+
+    <!-- FLUID -->
+    <div class="input-group">
+      <div class="group-label"><span class="dot"></span>Fluid Properties</div>
+      <!-- Fluid search dropdown -->
+      <div class="fluid-search-wrap">
+        <input class="fluid-search" id="fluid-search" type="text"
+               placeholder="Search fluid…" autocomplete="off"
+               oninput="filterFluids()" onfocus="openDropdown()" onblur="closeDropdown()">
+        <div class="fluid-dropdown" id="fluid-dropdown"></div>
+      </div>
+      <div class="fluid-selected-tag" id="fluid-tag"></div>
+      <div class="field">
+        <div class="field-label">
+          <span class="sym">ρ</span>
+          <span>Density</span>
+        </div>
+        <input class="field-input" id="inp-rho" type="number" min="0" step="any" placeholder="—">
+        <div class="field-unit">kg/m³</div>
+      </div>
+      <div class="field">
+        <div class="field-label">
+          <span class="sym">μ</span>
+          <span>Dyn. viscosity</span>
+          <div class="tooltip-wrap"><span class="tip">?</span><div class="tip-box">Dynamic viscosity in Pa·s (= N·s/m²). Water at 20°C ≈ 0.001 Pa·s.</div></div>
+        </div>
+        <input class="field-input" id="inp-mu" type="number" min="0" step="any" placeholder="—">
+        <div class="field-unit">Pa·s</div>
+      </div>
+    </div>
+
+    <!-- ── PIPE ROUGHNESS ─────────────────────────────────── -->
+    <div class="rough-section">
+      <div class="rough-section-title">
+        <span>&#9650;</span> Pipe Roughness &nbsp;&mdash;&nbsp; &epsilon;
+      </div>
+
+      <div class="rough-mat-grid" id="rough-mat-grid">
+        <!-- buttons injected by JS -->
+      </div>
+
+      <div class="rough-field">
+        <div class="rough-field-label"><span class="sym">&epsilon;</span><span>Roughness</span></div>
+        <input class="field-input" id="inp-eps" type="number" min="0" step="any"
+               placeholder="0" value="0" oninput="clearRoughMat()"
+               style="width:100px;text-align:right;">
+        <div class="field-unit">m</div>
+      </div>
+      <div class="rough-field-note" id="rough-note">
+        Default: 0 (smooth pipe). Select material or enter &epsilon; manually.
+      </div>
+    </div>
+    <!-- ── end roughness ───────────────────────────────────── -->
+
+    <button class="calc-btn" onclick="calculate()"><span>Calculate Pressure Drop</span></button>
+    <button class="reset-btn" onclick="resetAll()">Reset</button>
+
+    <!-- ── D_opt OPTIMIZER ──────────────────────────────── -->
+    <div class="dopt-section">
+      <button class="dopt-toggle" id="dopt-toggle" onclick="toggleDopt()">
+        <span class="arrow">&#9654;</span>
+        <span>D&#8342;&#8346;&#8348; Optimal Diameter Calculator</span>
+      </button>
+
+      <div class="dopt-body" id="dopt-body">
+
+        <!-- Flow values (Q, rho, mu, m) are read from the main calculator -->
+        <div class="dopt-info-bar" id="dopt-info-bar">
+          &#9432; Uses Q, &#961;, &#956; from the main calculator above.
+          Fill in those fields first, then expand D&#8342;&#8346;&#8348;.
+        </div>
+
+        <div class="dopt-group-label"><span class="dot"></span>Mass Flow Rate</div>
+
+        <div class="dopt-field">
+          <div class="dopt-field-label"><span class="sym">m&#775;</span><span>Mass flow rate</span></div>
+          <input class="dopt-input" id="dopt-m" type="number" step="any" placeholder="= &#961;&#183;Q">
+          <div class="dopt-unit">kg/s</div>
+        </div>
+        <div style="font-size:9px;color:var(--ink3);font-family:'DM Mono',monospace;margin:-2px 0 8px 4px;">
+          Leave blank to auto-compute from &#961; &#215; Q
+        </div>
+
+        <div class="dopt-group-label"><span class="dot"></span>Cost Parameters</div>
+
+        <!-- Cp table selector → Step 1: ANSI Rating, Step 2: Diameter → Cp → C1, n -->
+        <div class="cp-selector-wrap">
+          <div class="cp-selector-title">&#9654; Pipe Cost — Select Rating &amp; Diameter</div>
+
+          <!-- STEP 1: ANSI Rating -->
+          <div class="cp-step-label">Step 1 &mdash; ANSI Pressure Rating</div>
+          <div class="cp-rating-grid" id="cp-rating-grid"></div>
+
+          <!-- STEP 2: Nominal Diameter -->
+          <div class="cp-step-label" id="cp-step2-label" style="opacity:0.35;">
+            Step 2 &mdash; Nominal Diameter (inches)
+          </div>
+          <select class="cp-diam-select" id="cp-diam-select" onchange="selectCpDiameter(this.value)" disabled>
+            <option value="">— select rating first —</option>
+          </select>
+
+          <!-- Result rows -->
+          <div class="cp-result-rows" id="cp-result-rows" style="display:none;">
+            <div class="cp-row">
+              <div class="cp-row-label"><span class="sym">C&#8346;</span><span>Pipe cost (Cp)</span></div>
+              <div class="cp-val" id="cp-display">—</div>
+              <div class="cp-unit">$/ft</div>
+            </div>
+            <div class="cp-row" style="margin-top:4px;">
+              <div class="cp-row-label"><span class="sym">C&#8321;</span><span>Cost coeff.</span></div>
+              <div class="cp-val" id="cp-C1-display">—</div>
+              <div class="cp-unit">fitted</div>
+            </div>
+            <div class="cp-row" style="margin-top:4px;">
+              <div class="cp-row-label"><span class="sym">n</span><span>Cost exponent</span></div>
+              <div class="cp-val" id="cp-n-display">—</div>
+              <div class="cp-unit">fitted</div>
+            </div>
+          </div>
+
+          <div class="cp-note" id="cp-note">Select a rating then a diameter to look up Cp</div>
+          <div class="cp-autofill-note" id="cp-autofill-note"></div>
+        </div>
+
+        <!-- Hidden inputs for the solver -->
+        <input type="hidden" id="dopt-C1" value="">
+        <input type="hidden" id="dopt-n-from-cp" value="">
+
+        <div class="dopt-field">
+          <div class="dopt-field-label"><span class="sym">C&#8322;</span><span>Energy cost</span></div>
+          <input class="dopt-input" id="dopt-C2" type="number" step="any" value="0.123" placeholder="0.123">
+          <div class="dopt-unit">$/kWh</div>
+        </div>
+        <div class="dopt-field">
+          <div class="dopt-field-label"><span class="sym">F</span><span>Annual cost factor</span></div>
+          <input class="dopt-input" id="dopt-F" type="number" step="any" placeholder="—">
+          <div class="dopt-unit">—</div>
+        </div>
+        <div class="dopt-field">
+          <div class="dopt-field-label"><span class="sym">a</span><span>Pipe cost expon.</span></div>
+          <input class="dopt-input" id="dopt-a" type="number" step="any" placeholder="—">
+          <div class="dopt-unit">—</div>
+        </div>
+        <div class="dopt-field">
+          <div class="dopt-field-label"><span class="sym">b</span><span>Pipe cost const.</span></div>
+          <input class="dopt-input" id="dopt-b" type="number" step="any" placeholder="—">
+          <div class="dopt-unit">—</div>
+        </div>
+        <div class="dopt-field">
+          <div class="dopt-field-label"><span class="sym">&#951;</span><span>Pump efficiency</span></div>
+          <input class="dopt-input" id="dopt-eta" type="number" step="any" placeholder="0.8">
+          <div class="dopt-unit">—</div>
+        </div>
+        <div class="dopt-field">
+          <div class="dopt-field-label"><span class="sym">t</span><span>Operating hours</span></div>
+          <input class="dopt-input" id="dopt-t" type="number" step="any" placeholder="8760">
+          <div class="dopt-unit">hr/yr</div>
+        </div>
+        <div class="dopt-field">
+          <div class="dopt-field-label"><span class="sym">n</span><span>Pipe cost power</span></div>
+          <input class="dopt-input" id="dopt-n" type="number" step="any" placeholder="1.5">
+          <div class="dopt-unit">—</div>
+        </div>
+
+        <button class="dopt-calc-btn" onclick="calculateDopt()">
+          Calculate D&#8342;&#8346;&#8348;
+        </button>
+
+        <!-- Result card -->
+        <div class="dopt-result-card" id="dopt-result-card">
+          <div style="font-size:9px;letter-spacing:0.15em;text-transform:uppercase;color:var(--ink3);margin-bottom:6px;">OPTIMAL DIAMETER</div>
+          <div class="dopt-result-big" id="dopt-result-val">—</div>
+          <div class="dopt-result-rows" id="dopt-result-rows"></div>
+          <div class="dopt-iter-note" id="dopt-iter-note"></div>
+          <div class="dopt-error" id="dopt-error"></div>
+        </div>
+
+        <!-- Cpt Annualized Cost Card -->
+        <div class="cpt-card" id="cpt-card">
+          <div class="cpt-title">ANNUALIZED TOTAL PIPING COST  C<sub>pt</sub></div>
+
+          <div class="cpt-eq">
+            C<sub>pt</sub> = C<sub>1</sub>D<sup>n</sup>(a+b) + 40fṁ&#179;C<sub>2</sub>t(1+F) / (&eta;&pi;&#178;&rho;&#178;D&#8309;)
+          </div>
+
+          <!-- Big Cpt value -->
+          <div class="cpt-big-row">
+            <span class="cpt-big-val" id="cpt-total">—</span>
+            <span class="cpt-big-unit">$/yr</span>
+          </div>
+
+          <!-- Two component cards side by side -->
+          <div class="cpt-split">
+            <div class="cpt-half" id="cpt-half-pipe">
+              <div class="cpt-half-label">PIPE CAPITAL COST</div>
+              <div class="cpt-half-val" id="cpt-pipe">—</div>
+              <div class="cpt-half-unit">$/yr</div>
+              <div class="cpt-half-eq">C<sub>1</sub>D<sup>n</sup>(a+b)</div>
+            </div>
+            <div class="cpt-half cpt-half-right" id="cpt-half-energy">
+              <div class="cpt-half-label">PUMPING ENERGY COST</div>
+              <div class="cpt-half-val" id="cpt-energy">—</div>
+              <div class="cpt-half-unit">$/yr</div>
+              <div class="cpt-half-eq">40fṁ&#179;C<sub>2</sub>t(1+F)/(&eta;&pi;&#178;&rho;&#178;D&#8309;)</div>
+            </div>
+          </div>
+
+          <!-- Breakdown rows -->
+          <div class="cpt-rows" id="cpt-rows"></div>
+        </div>
+
+      </div>
+    </div>
+    <!-- ── end D_opt ─────────────────────────────────────── -->
+
+  </aside>
+
+  <!-- RIGHT: RESULTS -->
+  <main class="panel-right">
+
+    <div class="results-empty" id="empty-state">
+      <div class="big">ΔP</div>
+      <p>Enter parameters and calculate</p>
+    </div>
+
+    <div class="results-active" id="results-state">
+
+      <!-- ERROR BANNER -->
+      <div id="error-banner" class="error-banner" style="display:none">
+        <span class="icon">✕</span>
+        <div class="msg" id="error-msg"></div>
+      </div>
+
+      <!-- MAIN RESULT -->
+      <div class="result-section" id="res-main">
+        <div class="rs-header">Total Pressure Drop</div>
+        <div class="rs-body">
+          <div class="metric-big">
+            <div>
+              <div class="metric-label">ΔP total</div>
+              <div class="metric-value" id="res-dptotal">—</div>
+            </div>
+            <div class="metric-unit" id="res-dpunit">Pa</div>
+          </div>
+          <div class="metric-secondary">
+            <div class="ms-item">
+              <div class="ms-val" id="res-dpkpa">—</div>
+              <div class="ms-lbl">kPa</div>
+            </div>
+            <div class="ms-item">
+              <div class="ms-val" id="res-headloss">—</div>
+              <div class="ms-lbl">Head loss (m)</div>
+            </div>
+            <div class="ms-item">
+              <div class="ms-val" id="res-dpmajor">—</div>
+              <div class="ms-lbl">ΔP (Pa)</div>
+            </div>
+          </div>
+        </div>
+        <!-- Transitional range box -->
+        <div class="transition-range-box" id="trans-box" style="display:none">
+          <strong>⚠ Transitional Flow Range</strong><br>
+          ΔP_lower (laminar bound): <span id="trans-lower">—</span> Pa<br>
+          ΔP_upper (turbulent bound): <span id="trans-upper">—</span> Pa<br>
+          Engineering judgment required — do not rely on a single value.
+        </div>
+      </div>
+
+      <!-- FLOW PARAMETERS -->
+      <div class="result-section" id="res-flow">
+        <div class="rs-header">Flow Parameters</div>
+        <div class="rs-body">
+          <!-- Re bar -->
+          <div class="re-bar-wrap">
+            <div class="re-bar-label">
+              <span>Reynolds Number — Flow Regime</span>
+              <span id="res-regime-badge"></span>
+            </div>
+            <div class="re-bar-track">
+              <div class="re-bar-fill" id="re-bar-fill"></div>
+              <div class="re-zone" style="left:19%">Laminar</div>
+              <div class="re-zone" style="left:50%">Transitional</div>
+              <div class="re-zone" style="left:80%">Turbulent</div>
+            </div>
+          </div>
+          <div class="data-row">
+            <div class="dr-key"><span class="sym">D<sub>h</sub></span>Hydraulic diameter</div>
+            <div class="dr-val" id="res-Dh">—</div>
+            <div class="dr-unit">m</div>
+          </div>
+          <div class="data-row">
+            <div class="dr-key"><span class="sym">V</span>Velocity</div>
+            <div class="dr-val" id="res-V">—</div>
+            <div class="dr-unit">m/s</div>
+          </div>
+          <div class="data-row">
+            <div class="dr-key"><span class="sym">Re</span>Reynolds number</div>
+            <div class="dr-val" id="res-Re">—</div>
+            <div class="dr-unit">—</div>
+          </div>
+          <div class="data-row">
+            <div class="dr-key"><span class="sym">ν</span>Kinematic viscosity</div>
+            <div class="dr-val" id="res-nu">—</div>
+            <div class="dr-unit">m²/s</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FRICTION -->
+      <div class="result-section" id="res-friction">
+        <div class="rs-header">Friction Factor</div>
+        <div class="rs-body">
+          <div class="data-row">
+            <div class="dr-key"><span class="sym">f</span>Darcy friction factor</div>
+            <div class="dr-val" id="res-f">—</div>
+            <div class="dr-unit"><span class="method-badge" id="res-fmethod">—</span></div>
+          </div>
+          <div class="data-row">
+            <div class="dr-key"><span class="sym">q</span>Dynamic pressure</div>
+            <div class="dr-val" id="res-q">—</div>
+            <div class="dr-unit">Pa</div>
+          </div>
+          <div class="data-row">
+            <div class="dr-key"><span class="sym">L/D</span>Slenderness ratio</div>
+            <div class="dr-val" id="res-LD">—</div>
+            <div class="dr-unit">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- WARNINGS -->
+      <div class="result-section" id="res-warnings" style="display:none">
+        <div class="rs-header">Warnings &amp; Notes</div>
+        <div class="rs-body warn-list" id="warn-list"></div>
+      </div>
+
+      <!-- MOODY CHART -->
+      <div class="result-section" id="res-moody">
+        <div class="rs-header">Moody Chart — Operating Point</div>
+        <div class="rs-body" style="padding:16px">
+          <canvas id="moody-canvas" width="760" height="420" style="width:100%;height:auto;display:block;"></canvas>
+        </div>
+      </div>
+
+      <!-- CALCULATION TRACE -->
+      <div class="result-section">
+        <details>
+          <summary>Calculation Trace</summary>
+          <div class="steps-trace" id="calc-trace"></div>
+        </details>
+      </div>
+
+    </div><!-- /results-active -->
+  </main>
+</div>
+
+<script>
+// ────────────────────────────────────────────
+// STATE
+// ────────────────────────────────────────────
+let flowMode = 'V'; // 'V' or 'Q'
+
+function setFlowMode(m) {
+  flowMode = m;
+  document.getElementById('btn-V').classList.toggle('active', m==='V');
+  document.getElementById('btn-Q').classList.toggle('active', m==='Q');
+  document.getElementById('flow-field-V').style.display = m==='V' ? '' : 'none';
+  document.getElementById('flow-field-Q').style.display = m==='Q' ? '' : 'none';
+}
+
+// ── FLUID DATABASE (room temperature properties) ──────────────────────────
+const FLUIDS = [
+  // ── Gases at room temperature (20°C, 1 atm) ──────────────────────────
+  { name: 'Air (20°C)',             rho: 1.204,  mu: 0.00001825 },
+  { name: 'Carbon dioxide (20°C)', rho: 1.839,  mu: 0.00001470 },
+  { name: 'Helium (20°C)',          rho: 0.164,  mu: 0.00001960 },
+  { name: 'Hydrogen (20°C)',        rho: 0.0838, mu: 0.00000880 },
+  { name: 'Nitrogen (20°C)',        rho: 1.165,  mu: 0.00001760 },
+  { name: 'Oxygen (20°C)',          rho: 1.330,  mu: 0.00002040 },
+  // ── Liquids at room temperature ───────────────────────────────────────
+  { name: 'Acetone',               rho: 787,    mu: 0.000316   },
+  { name: 'Benzene',               rho: 876,    mu: 0.000601   },
+  { name: 'Carbon disulfide',      rho: 1265,   mu: 0.00036    },
+  { name: 'Carbon tetrachloride',  rho: 1590,   mu: 0.00091    },
+  { name: 'Castor oil',            rho: 960,    mu: 0.65       },
+  { name: 'Chloroform',            rho: 1470,   mu: 0.00053    },
+  { name: 'Decane',                rho: 728,    mu: 0.000859   },
+  { name: 'Ether',                 rho: 715,    mu: 0.000223   },
+  { name: 'Ethyl alcohol',         rho: 787,    mu: 0.001095   },
+  { name: 'Ethylene glycol',       rho: 1100,   mu: 0.0162     },
+  { name: 'Glycerine',             rho: 1263,   mu: 0.95       },
+  { name: 'Heptane',               rho: 681,    mu: 0.000376   },
+  { name: 'Hexane',                rho: 657,    mu: 0.000297   },
+  { name: 'Kerosene',              rho: 823,    mu: 0.00164    },
+  { name: 'Linseed oil',           rho: 930,    mu: 0.0331     },
+  { name: 'Mercury',               rho: 13600,  mu: 0.00153    },
+  { name: 'Methyl alcohol',        rho: 789,    mu: 0.00056    },
+  { name: 'Octane',                rho: 701,    mu: 0.00051    },
+  { name: 'Propane',               rho: 495,    mu: 0.00011    },
+  { name: 'Propyl alcohol',        rho: 802,    mu: 0.00192    },
+  { name: 'Propylene',             rho: 516,    mu: 0.00009    },
+  { name: 'Propylene glycol',      rho: 968,    mu: 0.042      },
+  { name: 'Turpentine',            rho: 870,    mu: 0.001375   },
+  { name: 'Water',                 rho: 1000,   mu: 0.00089    },
+];
+
+let selectedFluid = null;
+
+function buildDropdown(list) {
+  const dd = document.getElementById('fluid-dropdown');
+  dd.innerHTML = '';
+  list.forEach(fl => {
+    const div = document.createElement('div');
+    div.className = 'fluid-option' + (selectedFluid === fl.name ? ' selected' : '');
+    div.innerHTML =
+      '<span class="fo-name">' + fl.name + '</span>' +
+      '<span class="fo-rho">ρ ' + fl.rho + '</span>' +
+      '<span class="fo-mu">μ ' + fl.mu + '</span>';
+    div.addEventListener('mousedown', () => pickFluid(fl));
+    dd.appendChild(div);
+  });
+}
+
+function filterFluids() {
+  const q = document.getElementById('fluid-search').value.toLowerCase();
+  const filtered = FLUIDS.filter(f => f.name.toLowerCase().includes(q));
+  buildDropdown(filtered);
+  document.getElementById('fluid-dropdown').classList.add('open');
+}
+
+function openDropdown() {
+  buildDropdown(FLUIDS);
+  document.getElementById('fluid-dropdown').classList.add('open');
+}
+
+function closeDropdown() {
+  setTimeout(() => document.getElementById('fluid-dropdown').classList.remove('open'), 180);
+}
+
+function pickFluid(fl) {
+  selectedFluid = fl.name;
+  document.getElementById('inp-rho').value = fl.rho;
+  document.getElementById('inp-mu').value  = fl.mu;
+  document.getElementById('fluid-search').value = '';
+  const tag = document.getElementById('fluid-tag');
+  tag.textContent = '✓ ' + fl.name + ' — ρ=' + fl.rho + ' kg/m³, μ=' + fl.mu + ' Pa·s';
+  tag.classList.add('show');
+  document.getElementById('fluid-dropdown').classList.remove('open');
+}
+
+function setFluid(rho, mu) {
+  document.getElementById('inp-rho').value = rho;
+  document.getElementById('inp-mu').value = mu;
+}
+
+function setEps(e) {
+  document.getElementById('inp-eps').value = e;
+}
+
+function resetAll() {
+  ['inp-L','inp-D','inp-a','inp-ra','inp-rb','inp-cb','inp-ca','inp-Do','inp-Di','inp-cDh','inp-cA','inp-cP','inp-V','inp-Q','inp-rho','inp-mu','inp-eps']
+    .forEach(id => document.getElementById(id).value = '');
+  document.getElementById('geo-computed').style.display = 'none';
+  clearNpsSelection();
+  clearRoughMat();
+  document.getElementById('inp-eps').value = '0';
+  document.getElementById('rough-note').textContent = 'Default: 0 (smooth pipe). Select material or enter ε manually.';
+  if(document.getElementById('nps-section')) document.getElementById('nps-section').classList.remove('show');
+  npsVisible = false;
+  document.getElementById('res-moody').classList.remove('show');
+  document.getElementById('fluid-tag').classList.remove('show');
+  document.getElementById('fluid-search').value = '';
+  selectedFluid = null;
+  document.getElementById('empty-state').classList.remove('hide');
+  document.getElementById('results-state').classList.remove('show');
+  document.getElementById('error-banner').style.display = 'none';
+}
+
+// ────────────────────────────────────────────
+// HELPERS
+// ────────────────────────────────────────────
+function gv(id) {
+  const v = parseFloat(document.getElementById(id).value);
+  return isNaN(v) ? null : v;
+}
+
+function fmt(v, sig=4) {
+  if (v === null || v === undefined || isNaN(v)) return '—';
+  if (v === 0) return '0';
+  const abs = Math.abs(v);
+  if (abs >= 1e6 || (abs < 0.001 && abs > 0)) return v.toExponential(sig-1);
+  return parseFloat(v.toPrecision(sig)).toString();
+}
+
+function fmtRe(re) {
+  if (re >= 1e6) return (re/1e6).toPrecision(4) + ' ×10⁶';
+  if (re >= 1e3) return (re/1e3).toPrecision(4) + ' ×10³';
+  return re.toPrecision(4);
+}
+
+// Colebrook iteration — smooth pipe (ε = 0)
+function colebrookSmooth(Re) {
+  let f = 0.02;
+  for (let i = 0; i < 100; i++) {
+    const rhs = -2 * Math.log10(2.51 / (Re * Math.sqrt(f)));
+    const f_new = 1 / (rhs * rhs);
+    if (Math.abs(f_new - f) < 1e-8) return { f: f_new, converged: true, iters: i+1 };
+    f = f_new;
+  }
+  return { f, converged: false, iters: 100 };
+}
+
+// ────────────────────────────────────────────
+// MAIN CALCULATION
+// ────────────────────────────────────────────
+function calculate() {
+  const trace = [];
+  const warnings = [];
+  let errors = [];
+
+  // ── COLLECT INPUTS ──
+  const L   = gv('inp-L');
+  const rho = gv('inp-rho');
+  const mu  = gv('inp-mu');
+
+  // Geometry from shape selector
+  const geo = computeGeo();
+  const A   = geo.A;
+  const P   = geo.P;
+
+  let V_in = flowMode === 'V' ? gv('inp-V') : null;
+  let Q_in = flowMode === 'Q' ? gv('inp-Q') : null;
+
+  trace.push(`<span class="step-head">STEP 1 — INPUT COLLECTION</span>`);
+  trace.push(`  L   = ${L ?? 'missing'} m`);
+  trace.push(`  A   = ${A ?? 'missing'} m²`);
+  trace.push(`  P   = ${P ?? 'missing'} m`);
+  trace.push(`  ρ   = ${rho ?? 'missing'} kg/m³`);
+  trace.push(`  μ   = ${mu ?? 'missing'} Pa·s`);
+  const eps = parseFloat(document.getElementById('inp-eps').value) || 0;
+  trace.push(`  ε   = ${eps === 0 ? '0 (smooth pipe)' : eps.toExponential(4) + ' m'}`);
+  trace.push(`  Flow input: ${flowMode === 'V' ? 'V = '+(V_in??'missing')+' m/s' : 'Q = '+(Q_in??'missing')+' m³/s'}`);
+
+  // ── VALIDATE ──
+  trace.push(`\n<span class="step-head">STEP 2 — VALIDATION</span>`);
+
+  if (!L || L <= 0)     errors.push('L must be > 0');
+  if (!A || A === null || A <= 0) errors.push('Geometry inputs must be > 0 for the selected shape');
+  if (currentShape === 'annulus') {
+    const Do = parseFloat(document.getElementById('inp-Do').value);
+    const Di = parseFloat(document.getElementById('inp-Di').value);
+    if (Do > 0 && Di > 0 && Do <= Di) errors.push('Annulus: outer diameter Do must be greater than inner diameter Di');
+  }
+  if (!rho || rho <= 0) errors.push('ρ must be > 0');
+  if (!mu || mu <= 0)   errors.push('μ must be > 0');
+  if (flowMode === 'V' && (!V_in || V_in <= 0)) errors.push('V must be > 0');
+  if (flowMode === 'Q' && (!Q_in || Q_in <= 0)) errors.push('Q must be > 0');
+
+  if (errors.length > 0) { showError(errors.join('\n')); return; }
+  trace.push(`  <span class="step-ok">✓ All hard checks passed.</span>`);
+
+  // ── PREPROCESS ──
+  trace.push(`\n<span class="step-head">STEP 3 — PRE-PROCESSING</span>`);
+
+  const Dh = 4 * A / P;
+  trace.push(`  D_h = 4×A/P = 4×${A}/${P} = <span class="step-val">${Dh.toPrecision(6)} m</span>`);
+
+  let V;
+  if (flowMode === 'V') {
+    V = V_in;
+    trace.push(`  V = ${V} m/s (direct input)`);
+  } else {
+    V = Q_in / A;
+    trace.push(`  V = Q/A = ${Q_in}/${A} = <span class="step-val">${V.toPrecision(6)} m/s</span>`);
+  }
+
+  // ── REYNOLDS ──
+  trace.push(`\n<span class="step-head">STEP 4 — REYNOLDS NUMBER</span>`);
+  const Re = (rho * V * Dh) / mu;
+  const nu = mu / rho;
+  trace.push(`  Re = ρVD/μ = ${rho}×${V.toPrecision(4)}×${Dh.toPrecision(4)}/${mu} = <span class="step-val">${Re.toPrecision(6)}</span>`);
+  trace.push(`  ν  = μ/ρ = <span class="step-val">${nu.toExponential(4)} m²/s</span>`);
+
+  let regime;
+  if (Re < 2300) regime = 'laminar';
+  else if (Re <= 4000) regime = 'transitional';
+  else regime = 'turbulent';
+  trace.push(`  Flow regime: <span class="step-val">${regime.toUpperCase()}</span>`);
+
+  // Plausibility warnings
+  if (Re > 1e8) warnings.push({ type:'warning', msg:'<strong>Extremely high Re (>10⁸)</strong> — verify inputs.' });
+  if (V > 50)   warnings.push({ type:'warning', msg:'<strong>Very high velocity (>50 m/s)</strong> — compressibility effects may apply.' });
+  if (L / Dh < 10) warnings.push({ type:'warning', msg:'<strong>Short pipe (L/D < 10)</strong> — entrance and exit effects may dominate.' });
+
+  // ── FRICTION FACTOR (smooth pipe only) ──
+  trace.push(`\n<span class="step-head">STEP 5 — FRICTION FACTOR</span>`);
+  trace.push(`  Method: Laminar → f=64/Re | Turbulent → Colebrook–White (ε=0): 1/√f = −2·log₁₀(2.51/(Re·√f))`);
+
+  let f, fMethod;
+
+  if (regime === 'laminar') {
+    f = 64 / Re;
+    fMethod = 'Laminar (exact)';
+    trace.push(`  Laminar: f = 64/Re = 64/${Re.toPrecision(4)} = <span class="step-val">${f.toPrecision(6)}</span>`);
+    if (eps > 0) trace.push(`  <span class="step-warn">Note: roughness ε=${eps.toExponential(3)} m ignored in laminar regime.</span>`);
+  } else {
+    // Full Colebrook–White with roughness:
+    // 1/√f = −2 log₁₀( ε/(3.7·Dh) + 2.51/(Re·√f) )
+    const epsD = eps / Dh;   // relative roughness ε/D
+    const cb = colebrookF(Re, epsD);
+    f = cb.f;
+    fMethod = eps === 0 ? 'Colebrook–White (smooth)' : 'Colebrook–White (rough)';
+    if (eps === 0) {
+      trace.push(`  Colebrook–White (ε=0, smooth): 1/√f = −2·log₁₀(2.51/(Re·√f))`);
+    } else {
+      trace.push(`  ε/D = ${eps.toExponential(3)}/${Dh.toPrecision(5)} = <span class="step-val">${epsD.toExponential(4)}</span>`);
+      trace.push(`  Colebrook–White (rough): 1/√f = −2·log₁₀(ε/(3.7D) + 2.51/(Re·√f))`);
+    }
+    trace.push(`  Iterations: ${cb.iters} · Converged: ${cb.converged ? '<span class="step-ok">yes</span>' : '<span class="step-warn">no — last value used</span>'}`);
+    trace.push(`  f = <span class="step-val">${f.toPrecision(6)}</span>`);
+    if (!cb.converged) warnings.push({ type:'warning', msg:'<strong>Colebrook did not converge</strong> in 100 iterations — last value used.' });
+  }
+
+  if (f < 0.005 || f > 0.1) {
+    warnings.push({ type:'warning', msg:`<strong>Unusual friction factor</strong>: f = ${f.toPrecision(4)} outside typical range [0.005, 0.1] — review inputs.` });
+  }
+  trace.push(`  f sanity check [0.005–0.1]: ${(f >= 0.005 && f <= 0.1) ? '<span class="step-ok">✓ OK</span>' : '<span class="step-warn">⚠ Outside range</span>'}`);
+
+  // ── PRESSURE DROP ──
+  trace.push(`\n<span class="step-head">STEP 6 — PRESSURE DROP</span>`);
+
+  const q      = 0.5 * rho * V * V;
+  const LD     = L / Dh;
+  const dP_tot = f * LD * q;
+  const h_L    = dP_tot / (rho * 9.80665);
+
+  trace.push(`  q      = ½ρV² = ½×${rho}×${V.toPrecision(4)}² = <span class="step-val">${q.toPrecision(6)} Pa</span>`);
+  trace.push(`  L/D_h  = ${L}/${Dh.toPrecision(4)} = <span class="step-val">${LD.toPrecision(4)}</span>`);
+  trace.push(`  ΔP     = f×(L/D)×q = ${f.toPrecision(4)}×${LD.toPrecision(4)}×${q.toPrecision(4)} = <span class="step-val">${dP_tot.toPrecision(6)} Pa</span>`);
+  trace.push(`  h_L    = ΔP/(ρg) = <span class="step-val">${h_L.toPrecision(6)} m</span>`);
+
+  // Transitional range
+  let dP_lower = null, dP_upper = null;
+  if (regime === 'transitional') {
+    const f_lower = 64 / Re;
+    const f_upper = colebrookF(Re, eps / Dh).f; // Colebrook–White turbulent bound (with roughness)
+    dP_lower = f_lower * LD * q;
+    dP_upper = f_upper * LD * q;
+    warnings.push({ type:'warning', msg:`<strong>Transitional flow</strong> (Re = ${Re.toPrecision(4)}): Results are uncertain. See bounding range below.` });
+    trace.push(`\n<span class="step-head">STEP 6B — TRANSITIONAL RANGE</span>`);
+    trace.push(`  f_lower (laminar)   = ${f_lower.toPrecision(6)} → ΔP_lower = <span class="step-val">${dP_lower.toPrecision(6)} Pa</span>`);
+    trace.push(`  f_upper (turbulent) = ${f_upper.toPrecision(6)} → ΔP_upper = <span class="step-val">${dP_upper.toPrecision(6)} Pa</span>`);
+  }
+
+  // ── RENDER ──
+  showResults({
+    Dh, V, Re, nu, regime, f, fMethod, q, LD,
+    dP_maj: dP_tot, dP_tot, h_L,
+    dP_lower, dP_upper,
+    warnings, trace: trace.join('\n')
+  });
+}
+
+// ────────────────────────────────────────────
+// RENDER
+// ────────────────────────────────────────────
+function showError(msg) {
+  document.getElementById('empty-state').classList.add('hide');
+  document.getElementById('results-state').classList.add('show');
+  document.getElementById('error-banner').style.display = '';
+  document.getElementById('error-msg').textContent = msg;
+}
+
+function showResults(r) {
+  document.getElementById('empty-state').classList.add('hide');
+  document.getElementById('results-state').classList.remove('show');
+  void document.getElementById('results-state').offsetWidth;
+  document.getElementById('results-state').classList.add('show');
+  document.getElementById('error-banner').style.display = 'none';
+
+  // ΔP display
+  let dpDisp, dpUnit;
+  if (r.dP_tot >= 1e6)      { dpDisp = fmt(r.dP_tot/1e6); dpUnit = 'MPa'; }
+  else if (r.dP_tot >= 1000) { dpDisp = fmt(r.dP_tot/1000); dpUnit = 'kPa'; }
+  else                       { dpDisp = fmt(r.dP_tot); dpUnit = 'Pa'; }
+
+  document.getElementById('res-dptotal').textContent = dpDisp;
+  document.getElementById('res-dpunit').textContent  = dpUnit;
+  document.getElementById('res-dpkpa').textContent    = fmt(r.dP_tot/1000, 4);
+  document.getElementById('res-headloss').textContent  = fmt(r.h_L, 4);
+  document.getElementById('res-dpmajor').textContent   = fmt(r.dP_tot, 4);
+
+  // Transitional box
+  if (r.dP_lower !== null) {
+    document.getElementById('trans-box').style.display = '';
+    document.getElementById('trans-lower').textContent = fmt(r.dP_lower, 4);
+    document.getElementById('trans-upper').textContent = fmt(r.dP_upper, 4);
+  } else {
+    document.getElementById('trans-box').style.display = 'none';
+  }
+
+  // Flow parameters
+  document.getElementById('res-Dh').textContent      = fmt(r.Dh, 5);
+  document.getElementById('res-V').textContent        = fmt(r.V, 4);
+  document.getElementById('res-Re').textContent       = fmtRe(r.Re);
+  document.getElementById('res-nu').textContent       = r.nu.toExponential(4);
+
+  // Regime badge
+  const rb = document.getElementById('res-regime-badge');
+  rb.innerHTML = `<span class="regime-badge regime-${r.regime}">${r.regime}</span>`;
+
+  // Re bar
+  const bar = document.getElementById('re-bar-fill');
+  bar.className = 're-bar-fill';
+  const rePct = Math.min(Math.log10(Math.max(r.Re, 100)) / 8 * 100, 100);
+  bar.style.width = rePct + '%';
+  if (r.regime === 'laminar') bar.classList.add('lam');
+  else if (r.regime === 'transitional') bar.classList.add('trans');
+  else bar.classList.add('turb');
+
+  // Friction
+  document.getElementById('res-f').textContent       = r.f.toPrecision(5);
+  document.getElementById('res-fmethod').textContent = r.fMethod;
+  document.getElementById('res-q').textContent       = fmt(r.q, 4);
+  document.getElementById('res-LD').textContent      = fmt(r.LD, 4);
+
+  // Warnings
+  const wl = document.getElementById('warn-list');
+  const ws = document.getElementById('res-warnings');
+  wl.innerHTML = '';
+  if (r.warnings.length > 0) {
+    ws.style.display = '';
+    r.warnings.forEach(w => {
+      const div = document.createElement('div');
+      div.className = `warn-item wi-${w.type}`;
+      div.innerHTML = `<span class="warn-icon">${w.type==='warning'?'⚠':w.type==='error'?'✕':'ℹ'}</span>
+        <span class="warn-text">${w.msg}</span>`;
+      wl.appendChild(div);
+    });
+  } else {
+    ws.style.display = 'none';
+  }
+
+  // Moody chart
+  document.getElementById('res-moody').classList.add('show');
+  setTimeout(() => drawMoody(r.Re, r.f, r.regime), 50);
+
+  // Trace
+  document.getElementById('calc-trace').innerHTML = r.trace;
+}
+
+
+
+
+const NPS_PIPES = [
+  {
+    "label": "NPS 1/8\" 40 (std)  |  ID 6.834 mm",
+    "nps": "1/8",
+    "sch": "40 (std)",
+    "id_mm": 6.834,
+    "od_mm": 10.287,
+    "D": 0.006834,
+    "A": 3.66688e-05
+  },
+  {
+    "label": "NPS 1/8\" 80 (xs)  |  ID 5.462 mm",
+    "nps": "1/8",
+    "sch": "80 (xs)",
+    "id_mm": 5.462,
+    "od_mm": 10.287,
+    "D": 0.005462,
+    "A": 2.34301e-05
+  },
+  {
+    "label": "NPS 1/4\" 40 (std)  |  ID 9.245 mm",
+    "nps": "1/4",
+    "sch": "40 (std)",
+    "id_mm": 9.245,
+    "od_mm": 13.716,
+    "D": 0.009245,
+    "A": 6.7141e-05
+  },
+  {
+    "label": "NPS 1/4\" 80 (xs)  |  ID 7.672 mm",
+    "nps": "1/4",
+    "sch": "80 (xs)",
+    "id_mm": 7.672,
+    "od_mm": 13.716,
+    "D": 0.007672,
+    "A": 4.621e-05
+  },
+  {
+    "label": "NPS 3/8\" 40 (std)  |  ID 12.521 mm",
+    "nps": "3/8",
+    "sch": "40 (std)",
+    "id_mm": 12.521,
+    "od_mm": 17.145,
+    "D": 0.012521,
+    "A": 0.0001231894
+  },
+  {
+    "label": "NPS 3/8\" 80 (xs)  |  ID 10.744 mm",
+    "nps": "3/8",
+    "sch": "80 (xs)",
+    "id_mm": 10.744,
+    "od_mm": 17.145,
+    "D": 0.010744,
+    "A": 9.06641e-05
+  },
+  {
+    "label": "NPS 1/2\" 40 (std)  |  ID 15.798 mm",
+    "nps": "1/2",
+    "sch": "40 (std)",
+    "id_mm": 15.798,
+    "od_mm": 21.336,
+    "D": 0.015798,
+    "A": 0.0001960254
+  },
+  {
+    "label": "NPS 1/2\" 80 (xs)  |  ID 13.868 mm",
+    "nps": "1/2",
+    "sch": "80 (xs)",
+    "id_mm": 13.868,
+    "od_mm": 21.336,
+    "D": 0.013868,
+    "A": 0.0001510603
+  },
+  {
+    "label": "NPS 1/2\" 160 (xxs)  |  ID 11.787 mm",
+    "nps": "1/2",
+    "sch": "160 (xxs)",
+    "id_mm": 11.787,
+    "od_mm": 21.336,
+    "D": 0.011787,
+    "A": 0.0001090682
+  },
+  {
+    "label": "NPS 1/2\" (xxs)  |  ID 6.401 mm",
+    "nps": "1/2",
+    "sch": "(xxs)",
+    "id_mm": 6.401,
+    "od_mm": 21.336,
+    "D": 0.006401,
+    "A": 3.21816e-05
+  },
+  {
+    "label": "NPS 3/4\" 40 (std)  |  ID 20.931 mm",
+    "nps": "3/4",
+    "sch": "40 (std)",
+    "id_mm": 20.931,
+    "od_mm": 26.67,
+    "D": 0.020931,
+    "A": 0.00034402
+  },
+  {
+    "label": "NPS 3/4\" 80 (xs)  |  ID 18.846 mm",
+    "nps": "3/4",
+    "sch": "80 (xs)",
+    "id_mm": 18.846,
+    "od_mm": 26.67,
+    "D": 0.018846,
+    "A": 0.0002789878
+  },
+  {
+    "label": "NPS 3/4\" 160 (xxs)  |  ID 15.545 mm",
+    "nps": "3/4",
+    "sch": "160 (xxs)",
+    "id_mm": 15.545,
+    "od_mm": 26.67,
+    "D": 0.015545,
+    "A": 0.0001898009
+  },
+  {
+    "label": "NPS 3/4\" (xxs)  |  ID 11.025 mm",
+    "nps": "3/4",
+    "sch": "(xxs)",
+    "id_mm": 11.025,
+    "od_mm": 26.67,
+    "D": 0.011025,
+    "A": 9.54114e-05
+  },
+  {
+    "label": "NPS 1\" 40 (std)  |  ID 26.646 mm",
+    "nps": "1",
+    "sch": "40 (std)",
+    "id_mm": 26.646,
+    "od_mm": 33.401,
+    "D": 0.026646,
+    "A": 0.000557604
+  },
+  {
+    "label": "NPS 1\" 80 (xs)  |  ID 24.308 mm",
+    "nps": "1",
+    "sch": "80 (xs)",
+    "id_mm": 24.308,
+    "od_mm": 33.401,
+    "D": 0.024308,
+    "A": 0.0004640507
+  },
+  {
+    "label": "NPS 1\" 160 (xxs)  |  ID 20.702 mm",
+    "nps": "1",
+    "sch": "160 (xxs)",
+    "id_mm": 20.702,
+    "od_mm": 33.401,
+    "D": 0.020702,
+    "A": 0.0003365877
+  },
+  {
+    "label": "NPS 1\" (xxs)  |  ID 15.216 mm",
+    "nps": "1",
+    "sch": "(xxs)",
+    "id_mm": 15.216,
+    "od_mm": 33.401,
+    "D": 0.015216,
+    "A": 0.0001818112
+  },
+  {
+    "label": "NPS 1 1/4\" 40 (std)  |  ID 35.052 mm",
+    "nps": "1 1/4",
+    "sch": "40 (std)",
+    "id_mm": 35.052,
+    "od_mm": 42.164,
+    "D": 0.035052,
+    "A": 0.0009652626
+  },
+  {
+    "label": "NPS 1 1/4\" 80 (xs)  |  ID 32.461 mm",
+    "nps": "1 1/4",
+    "sch": "80 (xs)",
+    "id_mm": 32.461,
+    "od_mm": 42.164,
+    "D": 0.032461,
+    "A": 0.0008275803
+  },
+  {
+    "label": "NPS 1 1/4\" 160 (xxs)  |  ID 29.465 mm",
+    "nps": "1 1/4",
+    "sch": "160 (xxs)",
+    "id_mm": 29.465,
+    "od_mm": 42.164,
+    "D": 0.029465,
+    "A": 0.0006818154
+  },
+  {
+    "label": "NPS 1 1/4\" (xxs)  |  ID 22.759 mm",
+    "nps": "1 1/4",
+    "sch": "(xxs)",
+    "id_mm": 22.759,
+    "od_mm": 42.164,
+    "D": 0.022759,
+    "A": 0.0004068224
+  },
+  {
+    "label": "NPS 1 1/2\" 40 (std)  |  ID 40.904 mm",
+    "nps": "1 1/2",
+    "sch": "40 (std)",
+    "id_mm": 40.904,
+    "od_mm": 48.26,
+    "D": 0.040904,
+    "A": 0.001313649
+  },
+  {
+    "label": "NPS 1 1/2\" 80 (xs)  |  ID 38.1 mm",
+    "nps": "1 1/2",
+    "sch": "80 (xs)",
+    "id_mm": 38.1,
+    "od_mm": 48.26,
+    "D": 0.0381,
+    "A": 0.0011399203
+  },
+  {
+    "label": "NPS 1 1/2\" 160 (xxs)  |  ID 33.985 mm",
+    "nps": "1 1/2",
+    "sch": "160 (xxs)",
+    "id_mm": 33.985,
+    "od_mm": 48.26,
+    "D": 0.033985,
+    "A": 0.0009071053
+  },
+  {
+    "label": "NPS 1 1/2\" (xxs)  |  ID 27.941 mm",
+    "nps": "1 1/2",
+    "sch": "(xxs)",
+    "id_mm": 27.941,
+    "od_mm": 48.26,
+    "D": 0.027941,
+    "A": 0.0007153534
+  },
+  {
+    "label": "NPS 2\" 40 (std)  |  ID 52.517 mm",
+    "nps": "2",
+    "sch": "40 (std)",
+    "id_mm": 52.517,
+    "od_mm": 60.325,
+    "D": 0.052517,
+    "A": 0.0021646408
+  },
+  {
+    "label": "NPS 2\" 80 (xs)  |  ID 49.256 mm",
+    "nps": "2",
+    "sch": "80 (xs)",
+    "id_mm": 49.256,
+    "od_mm": 60.325,
+    "D": 0.049256,
+    "A": 0.0019054414
+  },
+  {
+    "label": "NPS 2\" 160 (xxs)  |  ID 42.855 mm",
+    "nps": "2",
+    "sch": "160 (xxs)",
+    "id_mm": 42.855,
+    "od_mm": 60.325,
+    "D": 0.042855,
+    "A": 0.0014418552
+  },
+  {
+    "label": "NPS 2\" (xxs)  |  ID 38.191 mm",
+    "nps": "2",
+    "sch": "(xxs)",
+    "id_mm": 38.191,
+    "od_mm": 60.325,
+    "D": 0.038191,
+    "A": 0.0011445655
+  },
+  {
+    "label": "NPS 2 1/2\" 40 (std)  |  ID 62.728 mm",
+    "nps": "2 1/2",
+    "sch": "40 (std)",
+    "id_mm": 62.728,
+    "od_mm": 73.025,
+    "D": 0.062728,
+    "A": 0.0030890261
+  },
+  {
+    "label": "NPS 2 1/2\" 80 (xs)  |  ID 59.009 mm",
+    "nps": "2 1/2",
+    "sch": "80 (xs)",
+    "id_mm": 59.009,
+    "od_mm": 73.025,
+    "D": 0.059009,
+    "A": 0.0027341365
+  },
+  {
+    "label": "NPS 2 1/2\" 160 (xxs)  |  ID 53.98 mm",
+    "nps": "2 1/2",
+    "sch": "160 (xxs)",
+    "id_mm": 53.98,
+    "od_mm": 73.025,
+    "D": 0.05398,
+    "A": 0.0022882019
+  },
+  {
+    "label": "NPS 2 1/2\" (xxs)  |  ID 44.988 mm",
+    "nps": "2 1/2",
+    "sch": "(xxs)",
+    "id_mm": 44.988,
+    "od_mm": 73.025,
+    "D": 0.044988,
+    "A": 0.001589571
+  },
+  {
+    "label": "NPS 3\" 40 (std)  |  ID 77.937 mm",
+    "nps": "3",
+    "sch": "40 (std)",
+    "id_mm": 77.937,
+    "od_mm": 88.9,
+    "D": 0.077937,
+    "A": 0.0047696421
+  },
+  {
+    "label": "NPS 3\" 80 (xs)  |  ID 73.67 mm",
+    "nps": "3",
+    "sch": "80 (xs)",
+    "id_mm": 73.67,
+    "od_mm": 88.9,
+    "D": 0.07367,
+    "A": 0.0042614624
+  },
+  {
+    "label": "NPS 3\" 160 (xxs)  |  ID 66.66 mm",
+    "nps": "3",
+    "sch": "160 (xxs)",
+    "id_mm": 66.66,
+    "od_mm": 88.9,
+    "D": 0.06666,
+    "A": 0.0034885092
+  },
+  {
+    "label": "NPS 3\" (xxs)  |  ID 58.43 mm",
+    "nps": "3",
+    "sch": "(xxs)",
+    "id_mm": 58.43,
+    "od_mm": 88.9,
+    "D": 0.05843,
+    "A": 0.0026802527
+  },
+  {
+    "label": "NPS 3 1/2\" 40 (std)  |  ID 90.129 mm",
+    "nps": "3 1/2",
+    "sch": "40 (std)",
+    "id_mm": 90.129,
+    "od_mm": 101.6,
+    "D": 0.090129,
+    "A": 0.0063787227
+  },
+  {
+    "label": "NPS 3 1/2\" 80 (xs)  |  ID 85.435 mm",
+    "nps": "3 1/2",
+    "sch": "80 (xs)",
+    "id_mm": 85.435,
+    "od_mm": 101.6,
+    "D": 0.085435,
+    "A": 0.0057339756
+  },
+  {
+    "label": "NPS 4\" 40 (std)  |  ID 102.26 mm",
+    "nps": "4",
+    "sch": "40 (std)",
+    "id_mm": 102.26,
+    "od_mm": 114.3,
+    "D": 0.10226,
+    "A": 0.0082135578
+  },
+  {
+    "label": "NPS 4\" 80 (xs)  |  ID 97.475 mm",
+    "nps": "4",
+    "sch": "80 (xs)",
+    "id_mm": 97.475,
+    "od_mm": 114.3,
+    "D": 0.097475,
+    "A": 0.0074173787
+  },
+  {
+    "label": "NPS 4\" 120  |  ID 92.05 mm",
+    "nps": "4",
+    "sch": "120",
+    "id_mm": 92.05,
+    "od_mm": 114.3,
+    "D": 0.09205,
+    "A": 0.0066546448
+  },
+  {
+    "label": "NPS 4\" 160  |  ID 87.325 mm",
+    "nps": "4",
+    "sch": "160",
+    "id_mm": 87.325,
+    "od_mm": 114.3,
+    "D": 0.087325,
+    "A": 0.005989459
+  },
+  {
+    "label": "NPS 4\" (xxs)  |  ID 80.04 mm",
+    "nps": "4",
+    "sch": "(xxs)",
+    "id_mm": 80.04,
+    "od_mm": 114.3,
+    "D": 0.08004,
+    "A": 0.0050344157
+  },
+  {
+    "label": "NPS 5\" 40 (std)  |  ID 128.199 mm",
+    "nps": "5",
+    "sch": "40 (std)",
+    "id_mm": 128.199,
+    "od_mm": 141.3,
+    "D": 0.128199,
+    "A": 0.0129042323
+  },
+  {
+    "label": "NPS 5\" 80 (xs)  |  ID 122.255 mm",
+    "nps": "5",
+    "sch": "80 (xs)",
+    "id_mm": 122.255,
+    "od_mm": 141.3,
+    "D": 0.122255,
+    "A": 0.011733654
+  },
+  {
+    "label": "NPS 5\" 120  |  ID 115.915 mm",
+    "nps": "5",
+    "sch": "120",
+    "id_mm": 115.915,
+    "od_mm": 141.3,
+    "D": 0.115915,
+    "A": 0.0105537853
+  },
+  {
+    "label": "NPS 5\" 160  |  ID 109.545 mm",
+    "nps": "5",
+    "sch": "160",
+    "id_mm": 109.545,
+    "od_mm": 141.3,
+    "D": 0.109545,
+    "A": 0.0094296586
+  },
+  {
+    "label": "NPS 5\" (xxs)  |  ID 103.205 mm",
+    "nps": "5",
+    "sch": "(xxs)",
+    "id_mm": 103.205,
+    "od_mm": 141.3,
+    "D": 0.103205,
+    "A": 0.0083649897
+  },
+  {
+    "label": "NPS 6\" 40 (std)  |  ID 154.046 mm",
+    "nps": "6",
+    "sch": "40 (std)",
+    "id_mm": 154.046,
+    "od_mm": 168.275,
+    "D": 0.154046,
+    "A": 0.0186363498
+  },
+  {
+    "label": "NPS 6\" 80 (xs)  |  ID 146.334 mm",
+    "nps": "6",
+    "sch": "80 (xs)",
+    "id_mm": 146.334,
+    "od_mm": 168.275,
+    "D": 0.146334,
+    "A": 0.0168154502
+  },
+  {
+    "label": "NPS 6\" 120  |  ID 139.72 mm",
+    "nps": "6",
+    "sch": "120",
+    "id_mm": 139.72,
+    "od_mm": 168.275,
+    "D": 0.13972,
+    "A": 0.0153290016
+  },
+  {
+    "label": "NPS 6\" 160  |  ID 131.765 mm",
+    "nps": "6",
+    "sch": "160",
+    "id_mm": 131.765,
+    "od_mm": 168.275,
+    "D": 0.131765,
+    "A": 0.013628876
+  },
+  {
+    "label": "NPS 6\" (xxs)  |  ID 124.389 mm",
+    "nps": "6",
+    "sch": "(xxs)",
+    "id_mm": 124.389,
+    "od_mm": 168.275,
+    "D": 0.124389,
+    "A": 0.0121517176
+  },
+  {
+    "label": "NPS 8\" 20  |  ID 206.38 mm",
+    "nps": "8",
+    "sch": "20",
+    "id_mm": 206.38,
+    "od_mm": 219.075,
+    "D": 0.20638,
+    "A": 0.0334543847
+  },
+  {
+    "label": "NPS 8\" 30  |  ID 205.008 mm",
+    "nps": "8",
+    "sch": "30",
+    "id_mm": 205.008,
+    "od_mm": 219.075,
+    "D": 0.205008,
+    "A": 0.0330084501
+  },
+  {
+    "label": "NPS 8\" 40 (std)  |  ID 202.722 mm",
+    "nps": "8",
+    "sch": "40 (std)",
+    "id_mm": 202.722,
+    "od_mm": 219.075,
+    "D": 0.202722,
+    "A": 0.0322745161
+  },
+  {
+    "label": "NPS 8\" 60  |  ID 198.455 mm",
+    "nps": "8",
+    "sch": "60",
+    "id_mm": 198.455,
+    "od_mm": 219.075,
+    "D": 0.198455,
+    "A": 0.030927422
+  },
+  {
+    "label": "NPS 8\" 80 (xs)  |  ID 193.67 mm",
+    "nps": "8",
+    "sch": "80 (xs)",
+    "id_mm": 193.67,
+    "od_mm": 219.075,
+    "D": 0.19367,
+    "A": 0.029459554
+  },
+  {
+    "label": "NPS 8\" 100  |  ID 188.915 mm",
+    "nps": "8",
+    "sch": "100",
+    "id_mm": 188.915,
+    "od_mm": 219.075,
+    "D": 0.188915,
+    "A": 0.0280288472
+  },
+  {
+    "label": "NPS 8\" 120  |  ID 182.545 mm",
+    "nps": "8",
+    "sch": "120",
+    "id_mm": 182.545,
+    "od_mm": 219.075,
+    "D": 0.182545,
+    "A": 0.0261707864
+  },
+  {
+    "label": "NPS 8\" 140  |  ID 177.82 mm",
+    "nps": "8",
+    "sch": "140",
+    "id_mm": 177.82,
+    "od_mm": 219.075,
+    "D": 0.17782,
+    "A": 0.0248329826
+  },
+  {
+    "label": "NPS 8\" (xxs)  |  ID 174.62 mm",
+    "nps": "8",
+    "sch": "(xxs)",
+    "id_mm": 174.62,
+    "od_mm": 219.075,
+    "D": 0.17462,
+    "A": 0.0239504037
+  },
+  {
+    "label": "NPS 8\" 160  |  ID 173.065 mm",
+    "nps": "8",
+    "sch": "160",
+    "id_mm": 173.065,
+    "od_mm": 219.075,
+    "D": 0.173065,
+    "A": 0.0235230497
+  },
+  {
+    "label": "NPS 10\" 20  |  ID 260.36 mm",
+    "nps": "10",
+    "sch": "20",
+    "id_mm": 260.36,
+    "od_mm": 273.05,
+    "D": 0.26036,
+    "A": 0.0532334419
+  },
+  {
+    "label": "NPS 10\" 30  |  ID 257.434 mm",
+    "nps": "10",
+    "sch": "30",
+    "id_mm": 257.434,
+    "od_mm": 273.05,
+    "D": 0.257434,
+    "A": 0.0520628636
+  },
+  {
+    "label": "NPS 10\" 40 (std)  |  ID 254.508 mm",
+    "nps": "10",
+    "sch": "40 (std)",
+    "id_mm": 254.508,
+    "od_mm": 273.05,
+    "D": 0.254508,
+    "A": 0.0508737047
+  },
+  {
+    "label": "NPS 10\" 60 (xs)  |  ID 247.65 mm",
+    "nps": "10",
+    "sch": "60 (xs)",
+    "id_mm": 247.65,
+    "od_mm": 273.05,
+    "D": 0.24765,
+    "A": 0.0481702262
+  },
+  {
+    "label": "NPS 10\" 80  |  ID 242.865 mm",
+    "nps": "10",
+    "sch": "80",
+    "id_mm": 242.865,
+    "od_mm": 273.05,
+    "D": 0.242865,
+    "A": 0.046330746
+  },
+  {
+    "label": "NPS 10\" 100  |  ID 236.525 mm",
+    "nps": "10",
+    "sch": "100",
+    "id_mm": 236.525,
+    "od_mm": 273.05,
+    "D": 0.236525,
+    "A": 0.0439431379
+  },
+  {
+    "label": "NPS 10\" 120  |  ID 230.185 mm",
+    "nps": "10",
+    "sch": "120",
+    "id_mm": 230.185,
+    "od_mm": 273.05,
+    "D": 0.230185,
+    "A": 0.0415276589
+  },
+  {
+    "label": "NPS 10\" 140 (xxs)  |  ID 222.26 mm",
+    "nps": "10",
+    "sch": "140 (xxs)",
+    "id_mm": 222.26,
+    "od_mm": 273.05,
+    "D": 0.22226,
+    "A": 0.0387963095
+  },
+  {
+    "label": "NPS 10\" 160  |  ID 215.89 mm",
+    "nps": "10",
+    "sch": "160",
+    "id_mm": 215.89,
+    "od_mm": 273.05,
+    "D": 0.21589,
+    "A": 0.0366130881
+  },
+  {
+    "label": "NPS 12\" 20  |  ID 311.201 mm",
+    "nps": "12",
+    "sch": "20",
+    "id_mm": 311.201,
+    "od_mm": 323.85,
+    "D": 0.311201,
+    "A": 0.0760411382
+  },
+  {
+    "label": "NPS 12\" 30  |  ID 307.238 mm",
+    "nps": "12",
+    "sch": "30",
+    "id_mm": 307.238,
+    "od_mm": 323.85,
+    "D": 0.307238,
+    "A": 0.0740623035
+  },
+  {
+    "label": "NPS 12\" (std)  |  ID 304.8 mm",
+    "nps": "12",
+    "sch": "(std)",
+    "id_mm": 304.8,
+    "od_mm": 323.85,
+    "D": 0.3048,
+    "A": 0.0729660476
+  },
+  {
+    "label": "NPS 12\" 40 (xs)  |  ID 303.215 mm",
+    "nps": "12",
+    "sch": "40 (xs)",
+    "id_mm": 303.215,
+    "od_mm": 323.85,
+    "D": 0.303215,
+    "A": 0.0718140499
+  },
+  {
+    "label": "NPS 12\" 60  |  ID 295.29 mm",
+    "nps": "12",
+    "sch": "60",
+    "id_mm": 295.29,
+    "od_mm": 323.85,
+    "D": 0.29529,
+    "A": 0.0684881211
+  },
+  {
+    "label": "NPS 12\" 80  |  ID 288.889 mm",
+    "nps": "12",
+    "sch": "80",
+    "id_mm": 288.889,
+    "od_mm": 323.85,
+    "D": 0.288889,
+    "A": 0.065552385
+  },
+  {
+    "label": "NPS 12\" 100 (xxs)  |  ID 280.965 mm",
+    "nps": "12",
+    "sch": "100 (xxs)",
+    "id_mm": 280.965,
+    "od_mm": 323.85,
+    "D": 0.280965,
+    "A": 0.0620034889
+  },
+  {
+    "label": "NPS 12\" 120  |  ID 273.04 mm",
+    "nps": "12",
+    "sch": "120",
+    "id_mm": 273.04,
+    "od_mm": 323.85,
+    "D": 0.27304,
+    "A": 0.0585567861
+  },
+  {
+    "label": "NPS 12\" 140  |  ID 266.7 mm",
+    "nps": "12",
+    "sch": "140",
+    "id_mm": 266.7,
+    "od_mm": 323.85,
+    "D": 0.2667,
+    "A": 0.055862598
+  },
+  {
+    "label": "NPS 12\" 160  |  ID 257.19 mm",
+    "nps": "12",
+    "sch": "160",
+    "id_mm": 257.19,
+    "od_mm": 323.85,
+    "D": 0.25719,
+    "A": 0.05195138
+  },
+  {
+    "label": "NPS 14\" 30 (std)  |  ID 336.499 mm",
+    "nps": "14",
+    "sch": "30 (std)",
+    "id_mm": 336.499,
+    "od_mm": 355.6,
+    "D": 0.336499,
+    "A": 0.0889546608
+  },
+  {
+    "label": "NPS 14\" 160  |  ID 284.165 mm",
+    "nps": "14",
+    "sch": "160",
+    "id_mm": 284.165,
+    "od_mm": 355.6,
+    "D": 0.284165,
+    "A": 0.0634249054
+  },
+  {
+    "label": "NPS 16\" 30 (std)  |  ID 387.401 mm",
+    "nps": "16",
+    "sch": "30 (std)",
+    "id_mm": 387.401,
+    "od_mm": 406.4,
+    "D": 0.387401,
+    "A": 0.1178010547
+  },
+  {
+    "label": "NPS 16\" 160  |  ID 325.526 mm",
+    "nps": "16",
+    "sch": "160",
+    "id_mm": 325.526,
+    "od_mm": 406.4,
+    "D": 0.325526,
+    "A": 0.0831760917
+  },
+  {
+    "label": "NPS 18\" (std)  |  ID 438.302 mm",
+    "nps": "18",
+    "sch": "(std)",
+    "id_mm": 438.302,
+    "od_mm": 457.2,
+    "D": 0.438302,
+    "A": 0.1507816339
+  },
+  {
+    "label": "NPS 18\" 160  |  ID 366.674 mm",
+    "nps": "18",
+    "sch": "160",
+    "id_mm": 366.674,
+    "od_mm": 457.2,
+    "D": 0.366674,
+    "A": 0.1056307565
+  },
+  {
+    "label": "NPS 20\" 20 (std)  |  ID 488.899 mm",
+    "nps": "20",
+    "sch": "20 (std)",
+    "id_mm": 488.899,
+    "od_mm": 508.0,
+    "D": 0.488899,
+    "A": 0.1877570438
+  },
+  {
+    "label": "NPS 20\" 160  |  ID 408.127 mm",
+    "nps": "20",
+    "sch": "160",
+    "id_mm": 408.127,
+    "od_mm": 508.0,
+    "D": 0.408127,
+    "A": 0.1307145773
+  },
+  {
+    "label": "NPS 22\" 20 (std)  |  ID 539.801 mm",
+    "nps": "22",
+    "sch": "20 (std)",
+    "id_mm": 539.801,
+    "od_mm": 558.8,
+    "D": 0.539801,
+    "A": 0.2288201875
+  },
+  {
+    "label": "NPS 22\" 160  |  ID 450.799 mm",
+    "nps": "22",
+    "sch": "160",
+    "id_mm": 450.799,
+    "od_mm": 558.8,
+    "D": 0.450799,
+    "A": 0.1596074227
+  },
+  {
+    "label": "NPS 24\" 20 (std)  |  ID 590.702 mm",
+    "nps": "24",
+    "sch": "20 (std)",
+    "id_mm": 590.702,
+    "od_mm": 609.6,
+    "D": 0.590702,
+    "A": 0.2725775194
+  },
+  {
+    "label": "NPS 24\" 160  |  ID 490.423 mm",
+    "nps": "24",
+    "sch": "160",
+    "id_mm": 490.423,
+    "od_mm": 609.6,
+    "D": 0.490423,
+    "A": 0.1889647834
+  },
+  {
+    "label": "NPS 26\" (std)  |  ID 692.201 mm",
+    "nps": "26",
+    "sch": "(std)",
+    "id_mm": 692.201,
+    "od_mm": 660.4,
+    "D": 0.692201,
+    "A": 0.376257312
+  },
+  {
+    "label": "NPS 28\" (std)  |  ID 743.102 mm",
+    "nps": "28",
+    "sch": "(std)",
+    "id_mm": 743.102,
+    "od_mm": 711.2,
+    "D": 0.743102,
+    "A": 0.4334855846
+  },
+  {
+    "label": "NPS 30\" (std)  |  ID 793.699 mm",
+    "nps": "30",
+    "sch": "(std)",
+    "id_mm": 793.699,
+    "od_mm": 762.0,
+    "D": 0.793699,
+    "A": 0.494801591
+  },
+  {
+    "label": "NPS 32\" (std)  |  ID 844.601 mm",
+    "nps": "32",
+    "sch": "(std)",
+    "id_mm": 844.601,
+    "od_mm": 812.8,
+    "D": 0.844601,
+    "A": 0.5602053312
+  },
+  {
+    "label": "NPS 34\" (std)  |  ID 895.502 mm",
+    "nps": "34",
+    "sch": "(std)",
+    "id_mm": 895.502,
+    "od_mm": 863.6,
+    "D": 0.895502,
+    "A": 0.6296039021
+  },
+  {
+    "label": "NPS 36\" \u2014  |  ID 946.099 mm",
+    "nps": "36",
+    "sch": "\u2014",
+    "id_mm": 946.099,
+    "od_mm": 914.4,
+    "D": 0.946099,
+    "A": 0.7030902067
+  },
+  {
+    "label": "NPS 38\" \u2014  |  ID 997.001 mm",
+    "nps": "38",
+    "sch": "\u2014",
+    "id_mm": 997.001,
+    "od_mm": 965.2,
+    "D": 0.997001,
+    "A": 0.7806642451
+  },
+  {
+    "label": "NPS 40\" \u2014  |  ID 1047.902 mm",
+    "nps": "40",
+    "sch": "\u2014",
+    "id_mm": 1047.902,
+    "od_mm": 1016.0,
+    "D": 1.047902,
+    "A": 0.8602821504
+  }
+];
+
+const CP_RATINGS = {
+  "ANSI 300#": {
+    "C1": 4.2727,
+    "n": 1.1602
+  },
+  "ANSI 400#": {
+    "C1": 3.8523,
+    "n": 1.2164
+  },
+  "ANSI 600#": {
+    "C1": 3.7092,
+    "n": 1.32
+  },
+  "ANSI 900#": {
+    "C1": 4.6371,
+    "n": 1.3341
+  },
+  "ANSI 1500#": {
+    "C1": 6.0867,
+    "n": 1.3668
+  }
+};
+const CP_TABLE  = {
+  "4": {
+    "ANSI 300#": 24.0,
+    "ANSI 400#": 24.0,
+    "ANSI 600#": 28.2,
+    "ANSI 900#": 38.1,
+    "ANSI 1500#": 47.9
+  },
+  "6": {
+    "ANSI 300#": 33.8,
+    "ANSI 400#": 33.8,
+    "ANSI 600#": 38.1,
+    "ANSI 900#": 48.0,
+    "ANSI 1500#": 64.9
+  },
+  "8": {
+    "ANSI 300#": 45.1,
+    "ANSI 400#": 45.1,
+    "ANSI 600#": 55.0,
+    "ANSI 900#": 69.1,
+    "ANSI 1500#": 97.3
+  },
+  "10": {
+    "ANSI 300#": 59.2,
+    "ANSI 400#": 62.0,
+    "ANSI 600#": 71.9,
+    "ANSI 900#": 97.3,
+    "ANSI 1500#": 138.2
+  },
+  "12": {
+    "ANSI 300#": 76.1,
+    "ANSI 400#": 79.0,
+    "ANSI 600#": 97.3,
+    "ANSI 900#": 124.1,
+    "ANSI 1500#": 183.3
+  },
+  "14": {
+    "ANSI 300#": 90.2,
+    "ANSI 400#": 93.1,
+    "ANSI 600#": 110.0,
+    "ANSI 900#": 134.0,
+    "ANSI 1500#": 200.2
+  },
+  "16": {
+    "ANSI 300#": 102.9,
+    "ANSI 400#": 107.2,
+    "ANSI 600#": 131.1,
+    "ANSI 900#": 165.0,
+    "ANSI 1500#": 255.2
+  },
+  "18": {
+    "ANSI 300#": 121.3,
+    "ANSI 400#": 124.1,
+    "ANSI 600#": 155.1,
+    "ANSI 900#": 203.0,
+    "ANSI 1500#": 310.2
+  },
+  "20": {
+    "ANSI 300#": 134.0,
+    "ANSI 400#": 138.2,
+    "ANSI 600#": 190.4,
+    "ANSI 900#": 238.3,
+    "ANSI 1500#": 352.5
+  },
+  "22": {
+    "ANSI 300#": 148.1,
+    "ANSI 400#": 155.1,
+    "ANSI 600#": 224.2,
+    "ANSI 900#": 276.4,
+    "ANSI 1500#": 445.6
+  },
+  "24": {
+    "ANSI 300#": 162.2,
+    "ANSI 400#": 169.2,
+    "ANSI 600#": 255.2,
+    "ANSI 900#": 327.1,
+    "ANSI 1500#": 507.6
+  },
+  "26": {
+    "ANSI 300#": 186.1,
+    "ANSI 400#": 210.1,
+    "ANSI 600#": 279.2,
+    "ANSI 900#": 386.3,
+    "ANSI 1500#": 562.6
+  },
+  "30": {
+    "ANSI 300#": 226.0,
+    "ANSI 400#": 255.2,
+    "ANSI 600#": 334.2,
+    "ANSI 900#": 465.3
+  },
+  "32": {
+    "ANSI 300#": 241.1,
+    "ANSI 400#": 269.3,
+    "ANSI 600#": 372.2,
+    "ANSI 900#": 538.6
+  },
+  "34": {
+    "ANSI 300#": 272.1,
+    "ANSI 400#": 300.3,
+    "ANSI 600#": 421.6,
+    "ANSI 900#": 558.4
+  },
+  "36": {
+    "ANSI 300#": 296.1,
+    "ANSI 400#": 331.4,
+    "ANSI 600#": 445.6
+  }
+};
+
+// ── Cp RATING SELECTOR ─────────────────────────────────────────────────────
+(function initCpSelector() {
+  // Build rating buttons after DOM ready
+  window.addEventListener('DOMContentLoaded', function() {
+    const grid = document.getElementById('cp-rating-grid');
+    if (!grid) return;
+    Object.keys(CP_RATINGS).forEach(rating => {
+      const btn = document.createElement('button');
+      btn.className = 'cp-rating-btn';
+      btn.textContent = rating;
+      btn.onclick = () => selectCpRating(rating, btn);
+      grid.appendChild(btn);
+    });
+  });
+})();
+
+let _cpActiveRating = null;
+
+function selectCpRating(rating, btn) {
+  _cpActiveRating = rating;
+
+  // Highlight active button
+  document.querySelectorAll('.cp-rating-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  // Enable diameter dropdown — only show diameters available for this rating
+  const sel = document.getElementById('cp-diam-select');
+  sel.innerHTML = '<option value="">— select nominal diameter —</option>';
+  sel.disabled = false;
+
+  const diams = Object.keys(CP_TABLE)
+    .map(Number)
+    .filter(d => CP_TABLE[d] && CP_TABLE[d][rating] !== undefined)
+    .sort((a, b) => a - b);
+
+  diams.forEach(d => {
+    const cp  = CP_TABLE[d][rating];
+    const opt = document.createElement('option');
+    opt.value = d;
+    opt.textContent = d + ' in   —   Cp = $' + cp.toFixed(1) + ' / ft';
+    sel.appendChild(opt);
+  });
+
+  // Activate step 2 label
+  document.getElementById('cp-step2-label').style.opacity = '1';
+
+  // Reset result rows and solver inputs until diameter is chosen
+  document.getElementById('cp-result-rows').style.display = 'none';
+  document.getElementById('cp-autofill-note').textContent = '';
+  document.getElementById('cp-note').textContent =
+    rating + ' selected — now choose a nominal diameter in Step 2';
+  document.getElementById('dopt-C1').value = '';
+  document.getElementById('dopt-n-from-cp').value = '';
+}
+
+function selectCpDiameter(diam_str) {
+  if (!diam_str || !_cpActiveRating) return;
+  const rating = _cpActiveRating;
+  const d_in   = Number(diam_str);                     // diameter in inches
+  const cp     = CP_TABLE[d_in][rating];               // Cp $/ft from the table
+
+  // Compute C1 from actual table Cp:  Cp = C1 * D^n  =>  C1 = Cp / D^n
+  const n  = CP_RATINGS[rating].n;
+  const C1 = cp / Math.pow(d_in, n);
+
+  // Store in hidden inputs for the solver
+  document.getElementById('dopt-C1').value         = C1.toFixed(8);
+  document.getElementById('dopt-n-from-cp').value  = n.toFixed(8);
+
+  // Show result rows
+  document.getElementById('cp-result-rows').style.display = '';
+  document.getElementById('cp-display').textContent    = '$' + cp.toFixed(2) + ' / ft';
+  document.getElementById('cp-C1-display').textContent = C1.toFixed(4);
+  document.getElementById('cp-n-display').textContent  = n.toFixed(4);
+
+  document.getElementById('cp-note').textContent =
+    'Cp = $' + cp.toFixed(2) + '/ft  →  C₁ = Cp / D^n = ' +
+    cp.toFixed(2) + ' / ' + d_in + '^' + n.toFixed(4) + ' = ' + C1.toFixed(4);
+  document.getElementById('cp-autofill-note').textContent =
+    '✓  C₁ = ' + C1.toFixed(4) + '  |  n = ' + n.toFixed(4) +
+    '  — ready to Calculate Dₒₕₜ';
+}
+
+// ── NPS PIPE SELECTOR ──────────────────────────────────────────────────────
+let npsVisible = false;
+let npsSchFilter = 'All';
+let npsSelected = null;
+
+function toggleNps() {
+  npsVisible = !npsVisible;
+  const sec = document.getElementById('nps-section');
+  sec.classList.toggle('show', npsVisible);
+  if (npsVisible && document.getElementById('nps-filters').children.length === 0) {
+    buildNpsFilters();
+    buildNpsSelect('All');
+  }
+}
+
+function buildNpsFilters() {
+  const scheds = ['All','std','xs','xxs','40','80','120','160','—'];
+  const container = document.getElementById('nps-filters');
+  container.innerHTML = '';
+  scheds.forEach(sch => {
+    const b = document.createElement('button');
+    b.className = 'nps-filter-btn' + (sch === 'All' ? ' active' : '');
+    b.textContent = sch;
+    b.onclick = () => {
+      npsSchFilter = sch;
+      container.querySelectorAll('.nps-filter-btn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      buildNpsSelect(sch);
+    };
+    container.appendChild(b);
+  });
+}
+
+function buildNpsSelect(sch) {
+  const sel = document.getElementById('nps-select');
+  sel.innerHTML = '<option value="">— choose a pipe —</option>';
+  const filtered = sch === 'All' ? NPS_PIPES : NPS_PIPES.filter(p => p.sch.toLowerCase().includes(sch.toLowerCase()));
+  filtered.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = JSON.stringify(p);
+    opt.textContent = 'NPS ' + p.nps + '" ' + p.sch + '  |  ID ' + p.id_mm + ' mm';
+    sel.appendChild(opt);
+  });
+}
+
+function applyNpsPipe(val) {
+  if (!val) return;
+  const p = JSON.parse(val);
+  npsSelected = p;
+  document.getElementById('inp-D').value = p.D.toFixed(6);
+  updateGeoPreview();
+  document.getElementById('nps-info').textContent =
+    'NPS ' + p.nps + '" ' + p.sch + '  |  OD=' + p.od_mm + ' mm  ID=' + p.id_mm + ' mm  A=' + p.A.toExponential(3) + ' m²';
+}
+
+function clearNpsSelection() {
+  npsSelected = null;
+  const info = document.getElementById('nps-info');
+  if (info) info.textContent = '';
+  const sel = document.getElementById('nps-select');
+  if (sel) sel.value = '';
+}
+
+// ── SHAPE LOGIC ────────────────────────────────────────────────────────────
+let currentShape = 'circle';
+
+const SHAPE_HINTS = {
+  circle:  '<em>D<sub>h</sub> = D</em> &nbsp;|&nbsp; A = πD²/4 &nbsp;|&nbsp; P = πD',
+  square:  '<em>D<sub>h</sub> = a</em> &nbsp;|&nbsp; A = a² &nbsp;|&nbsp; P = 4a',
+  rect:    '<em>D<sub>h</sub> = 2ab/(a+b)</em> &nbsp;|&nbsp; A = ab &nbsp;|&nbsp; P = 2(a+b)',
+  channel: '<em>D<sub>h</sub> = 4ab/(2a+b)</em> &nbsp;|&nbsp; A = ab &nbsp;|&nbsp; P = 2a+b (wetted only)',
+  annulus: '<em>D<sub>h</sub> = D<sub>o</sub> &minus; D<sub>i</sub></em> &nbsp;|&nbsp; A = &pi;(D<sub>o</sub>&sup2;&minus;D<sub>i</sub>&sup2;)/4 &nbsp;|&nbsp; P = &pi;(D<sub>o</sub>+D<sub>i</sub>)',
+  custom:  'Enter D<sub>h</sub>, A, and P directly &nbsp;|&nbsp; <em>D<sub>h</sub> = 4A/P</em> &nbsp;—&nbsp; any cross-section',
+};
+
+function setShape(s) {
+  currentShape = s;
+  ['circle','square','rect','channel','annulus','custom'].forEach(id => {
+    document.getElementById('shape-'+id).classList.toggle('active', id===s);
+    document.getElementById('geo-'+id).style.display = id===s ? '' : 'none';
+  });
+  const hint = document.getElementById('shape-hint');
+  hint.innerHTML = SHAPE_HINTS[s];
+  hint.classList.add('show');
+  document.getElementById('geo-computed').style.display = 'none';
+  clearNpsSelection();
+  if(document.getElementById('nps-section')) document.getElementById('nps-section').classList.remove('show');
+  npsVisible = false;
+  updateGeoPreview();
+}
+
+function computeGeo() {
+  const PI = Math.PI;
+  let A = null, P = null, Dh = null;
+  switch(currentShape) {
+    case 'circle': {
+      const D = parseFloat(document.getElementById('inp-D').value);
+      if (D > 0) { A = PI*D*D/4; P = PI*D; Dh = D; }
+      break;
+    }
+    case 'square': {
+      const a = parseFloat(document.getElementById('inp-a').value);
+      if (a > 0) { A = a*a; P = 4*a; Dh = a; }
+      break;
+    }
+    case 'rect': {
+      const a = parseFloat(document.getElementById('inp-ra').value);
+      const b = parseFloat(document.getElementById('inp-rb').value);
+      if (a > 0 && b > 0) { A = a*b; P = 2*(a+b); Dh = 2*a*b/(a+b); }
+      break;
+    }
+    case 'channel': {
+      const b = parseFloat(document.getElementById('inp-cb').value);
+      const a = parseFloat(document.getElementById('inp-ca').value);
+      if (a > 0 && b > 0) { A = a*b; P = 2*a+b; Dh = 4*a*b/(2*a+b); }
+      break;
+    }
+    case 'annulus': {
+      const Do = parseFloat(document.getElementById('inp-Do').value);
+      const Di = parseFloat(document.getElementById('inp-Di').value);
+      if (Do > 0 && Di > 0 && Do > Di) {
+        A  = Math.PI / 4 * (Do*Do - Di*Di);
+        P  = Math.PI * (Do + Di);
+        Dh = Do - Di;
+      }
+      break;
+    }
+    case 'custom': {
+      const cDh = parseFloat(document.getElementById('inp-cDh').value);
+      const cA  = parseFloat(document.getElementById('inp-cA').value);
+      const cP  = parseFloat(document.getElementById('inp-cP').value);
+      if (cDh > 0 && cA > 0 && cP > 0) { A = cA; P = cP; Dh = cDh; }
+      break;
+    }
+  }
+  return { A, P, Dh };
+}
+
+function updateGeoPreview() {
+  const { A, P, Dh } = computeGeo();
+  const box = document.getElementById('geo-computed');
+  if (A !== null) {
+    box.style.display = '';
+    document.getElementById('gc-A').textContent  = A.toPrecision(5);
+    document.getElementById('gc-P').textContent  = P.toPrecision(5);
+    document.getElementById('gc-Dh').textContent = Dh.toPrecision(5);
+    // For custom: show consistency check Dh vs 4A/P
+    const chk = document.getElementById('gc-check');
+    if (currentShape === 'custom' && chk) {
+      const Dh_check = 4 * A / P;
+      const diff = Math.abs(Dh - Dh_check) / Dh_check * 100;
+      chk.textContent = diff < 1
+        ? `✓ Consistent  (4A/P = ${Dh_check.toPrecision(4)} m)`
+        : `⚠ Note: 4A/P = ${Dh_check.toPrecision(4)} m  (${diff.toFixed(1)}% diff from entered Dh)`;
+      chk.style.color = diff < 1 ? 'var(--accent2)' : 'var(--warn)';
+      chk.style.display = '';
+    } else if (chk) {
+      chk.style.display = 'none';
+    }
+  } else {
+    box.style.display = 'none';
+  }
+}
+
+// init hint on load
+window.addEventListener('DOMContentLoaded', () => {
+  const hint = document.getElementById('shape-hint');
+  hint.innerHTML = SHAPE_HINTS['circle'];
+  hint.classList.add('show');
+});
+
+
+// ── MOODY CHART ────────────────────────────────────────────────────────────
+function colebrookF(Re, epsD) {
+  // Full Colebrook-White: 1/√f = −2 log₁₀(ε/(3.7D) + 2.51/(Re√f))
+  let f = 0.02;
+  for (let i = 0; i < 100; i++) {
+    const fn = Math.pow(-2 * Math.log10(epsD / 3.7 + 2.51 / (Re * Math.sqrt(f))), -2);
+    if (Math.abs(fn - f) < 1e-8) return { f: fn, iters: i+1, converged: true };
+    f = fn;
+  }
+  return { f, iters: 100, converged: false };
+}
+
+function drawMoody(Re_pt, f_pt, regime) {
+  const canvas = document.getElementById('moody-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  // ── Colour palette (matches page theme) ──────────────────────────────────
+  const CLR = {
+    bg:       '#faf8f4',
+    grid:     '#cdc8be',
+    gridMinor:'#e4dfd3',
+    axis:     '#1a1714',
+    label:    '#4a443c',
+    dim:      '#8a8078',
+    laminar:  '#1a6b4a',
+    turbSmooth:'#1a4a7a',
+    turbRough: '#8a5000',
+    transit:  '#9a6b00',
+    point:    '#b5470a',
+    pointRing:'rgba(181,71,10,0.18)',
+  };
+
+  // ── Chart margins ──────────────────────────────────────────────────────
+  const M = { l: 68, r: 24, t: 28, b: 52 };
+  const CW = W - M.l - M.r;
+  const CH = H - M.t - M.b;
+
+  // ── Log scales ────────────────────────────────────────────────────────
+  const Re_min = 5e2, Re_max = 1e8;
+  const f_min  = 0.008, f_max = 0.1;
+
+  function xOf(Re) { return M.l + CW * Math.log10(Re / Re_min) / Math.log10(Re_max / Re_min); }
+  function yOf(f)  { return M.t + CH * (1 - (Math.log10(f / f_min) / Math.log10(f_max / f_min))); }
+
+  // ── Background ────────────────────────────────────────────────────────
+  ctx.fillStyle = CLR.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Clip to chart area
+  ctx.save();
+  ctx.rect(M.l, M.t, CW, CH);
+  ctx.clip();
+
+  // ── Minor grid ────────────────────────────────────────────────────────
+  ctx.strokeStyle = CLR.gridMinor;
+  ctx.lineWidth = 0.5;
+  // Re minor
+  for (let e = 3; e <= 8; e++) {
+    for (let m = 2; m <= 9; m++) {
+      const x = xOf(m * Math.pow(10, e));
+      ctx.beginPath(); ctx.moveTo(x, M.t); ctx.lineTo(x, M.t + CH); ctx.stroke();
+    }
+  }
+  // f minor
+  const fMinors = [0.009,0.01,0.012,0.014,0.016,0.018,0.02,0.025,0.03,0.035,0.04,0.05,0.06,0.07,0.08,0.09];
+  fMinors.forEach(fv => {
+    const y = yOf(fv);
+    if (y >= M.t && y <= M.t + CH) {
+      ctx.beginPath(); ctx.moveTo(M.l, y); ctx.lineTo(M.l + CW, y); ctx.stroke();
+    }
+  });
+
+  // ── Major grid ────────────────────────────────────────────────────────
+  ctx.strokeStyle = CLR.grid;
+  ctx.lineWidth = 1;
+  for (let e = 3; e <= 8; e++) {
+    const x = xOf(Math.pow(10, e));
+    ctx.beginPath(); ctx.moveTo(x, M.t); ctx.lineTo(x, M.t + CH); ctx.stroke();
+  }
+  [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1].forEach(fv => {
+    const y = yOf(fv);
+    if (y >= M.t && y <= M.t + CH) {
+      ctx.beginPath(); ctx.moveTo(M.l, y); ctx.lineTo(M.l + CW, y); ctx.stroke();
+    }
+  });
+
+  // ── Zone shading ──────────────────────────────────────────────────────
+  // Laminar zone
+  ctx.fillStyle = 'rgba(26,107,74,0.05)';
+  ctx.fillRect(M.l, M.t, xOf(2300) - M.l, CH);
+  // Transitional zone
+  ctx.fillStyle = 'rgba(154,107,0,0.06)';
+  ctx.fillRect(xOf(2300), M.t, xOf(4000) - xOf(2300), CH);
+
+  // ── Laminar line: f = 64/Re ───────────────────────────────────────────
+  ctx.strokeStyle = CLR.laminar;
+  ctx.lineWidth = 2;
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  let first = true;
+  for (let Re = Re_min; Re <= 2300; Re *= 1.05) {
+    const f = 64 / Re;
+    if (f < f_min || f > f_max) continue;
+    const x = xOf(Re), y = yOf(f);
+    first ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    first = false;
+  }
+  ctx.stroke();
+
+  // ── Turbulent smooth lines (ε/D = 0, several rough lines for reference) ─
+  const roughLines = [
+    { epsD: 0,       color: CLR.turbSmooth, dash: [],    label: 'Smooth (ε=0)', lw: 2.5 },
+    { epsD: 0.0001,  color: CLR.turbRough,  dash: [5,3], label: 'ε/D=0.0001',  lw: 1.2 },
+    { epsD: 0.001,   color: CLR.turbRough,  dash: [5,3], label: 'ε/D=0.001',   lw: 1.2 },
+    { epsD: 0.005,   color: CLR.turbRough,  dash: [5,3], label: 'ε/D=0.005',   lw: 1.2 },
+    { epsD: 0.01,    color: CLR.turbRough,  dash: [5,3], label: 'ε/D=0.01',    lw: 1.2 },
+    { epsD: 0.05,    color: CLR.turbRough,  dash: [5,3], label: 'ε/D=0.05',    lw: 1.2 },
+  ];
+
+  roughLines.forEach(rl => {
+    ctx.strokeStyle = rl.color;
+    ctx.lineWidth = rl.lw;
+    ctx.setLineDash(rl.dash);
+    ctx.globalAlpha = rl.epsD === 0 ? 1 : 0.35;
+    ctx.beginPath();
+    first = true;
+    for (let Re = 4000; Re <= Re_max; Re *= 1.04) {
+      const f = colebrookF(Re, rl.epsD);
+      if (f < f_min || f > f_max) continue;
+      const x = xOf(Re), y = yOf(f);
+      first ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      first = false;
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+  });
+  ctx.setLineDash([]);
+
+  // ── Transitional dashed bridge ────────────────────────────────────────
+  ctx.strokeStyle = CLR.transit;
+  ctx.lineWidth = 1.2;
+  ctx.setLineDash([4, 3]);
+  ctx.globalAlpha = 0.5;
+  ctx.beginPath();
+  const f_at2300 = 64 / 2300;
+  const f_at4000 = colebrookF(4000, 0);
+  ctx.moveTo(xOf(2300), yOf(Math.max(f_min, Math.min(f_max, f_at2300))));
+  ctx.lineTo(xOf(4000), yOf(Math.max(f_min, Math.min(f_max, f_at4000))));
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+
+  ctx.restore(); // end clip
+
+  // ── Axes ──────────────────────────────────────────────────────────────
+  ctx.strokeStyle = CLR.axis;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(M.l, M.t); ctx.lineTo(M.l, M.t + CH); // y-axis
+  ctx.lineTo(M.l + CW, M.t + CH);                   // x-axis
+  ctx.stroke();
+
+  // ── X tick labels (Re) ────────────────────────────────────────────────
+  ctx.fillStyle = CLR.label;
+  ctx.font = '11px "DM Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  const reTicks = [1e3, 1e4, 1e5, 1e6, 1e7, 1e8];
+  const reLabels= ['10³','10⁴','10⁵','10⁶','10⁷','10⁸'];
+  reTicks.forEach((Re, i) => {
+    const x = xOf(Re);
+    ctx.beginPath();
+    ctx.moveTo(x, M.t + CH); ctx.lineTo(x, M.t + CH + 5);
+    ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillText(reLabels[i], x, M.t + CH + 8);
+  });
+
+  // ── Y tick labels (f) ────────────────────────────────────────────────
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const fTicks  = [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.08, 0.1];
+  fTicks.forEach(fv => {
+    const y = yOf(fv);
+    if (y < M.t || y > M.t + CH) return;
+    ctx.beginPath();
+    ctx.moveTo(M.l, y); ctx.lineTo(M.l - 5, y);
+    ctx.strokeStyle = CLR.axis; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = CLR.label;
+    ctx.fillText(fv.toString(), M.l - 8, y);
+  });
+
+  // ── Axis titles ───────────────────────────────────────────────────────
+  ctx.fillStyle = CLR.axis;
+  ctx.font = 'bold 12px "DM Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText('Reynolds Number  Re', M.l + CW / 2, H);
+
+  ctx.save();
+  ctx.translate(14, M.t + CH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.fillText('Friction Factor  f', 0, 0);
+  ctx.restore();
+
+  // ── Zone labels ───────────────────────────────────────────────────────
+  ctx.font = '9px "DM Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = CLR.laminar;
+  ctx.fillText('LAMINAR', M.l + (xOf(2300) - M.l) / 2, M.t + 10);
+  ctx.fillStyle = CLR.transit;
+  ctx.fillText('TRANS.', (xOf(2300) + xOf(4000)) / 2, M.t + 10);
+  ctx.fillStyle = CLR.turbSmooth;
+  ctx.fillText('TURBULENT', xOf(4000) + (M.l + CW - xOf(4000)) / 2, M.t + 10);
+
+  // ── Rough line labels (right edge) ───────────────────────────────────
+  const labeledRough = [0.0001, 0.001, 0.005, 0.01, 0.05];
+  ctx.font = '8px "DM Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = CLR.turbRough;
+  ctx.globalAlpha = 0.5;
+  labeledRough.forEach(epsD => {
+    const f = colebrookF(Re_max * 0.9, epsD);
+    if (f < f_min || f > f_max) return;
+    ctx.fillText('ε/D='+epsD, M.l + CW + 2, yOf(f));
+  });
+  ctx.globalAlpha = 1;
+
+  // ── Operating point ───────────────────────────────────────────────────
+  if (Re_pt && f_pt && Re_pt >= Re_min && Re_pt <= Re_max && f_pt >= f_min && f_pt <= f_max) {
+    const px = xOf(Re_pt), py = yOf(f_pt);
+
+    // Crosshairs
+    ctx.save();
+    ctx.rect(M.l, M.t, CW, CH);
+    ctx.clip();
+    ctx.strokeStyle = CLR.point;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 3]);
+    ctx.globalAlpha = 0.5;
+    ctx.beginPath(); ctx.moveTo(px, M.t); ctx.lineTo(px, M.t + CH); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(M.l, py); ctx.lineTo(M.l + CW, py); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+
+    // Halo ring
+    ctx.beginPath();
+    ctx.arc(px, py, 12, 0, 2 * Math.PI);
+    ctx.fillStyle = CLR.pointRing;
+    ctx.fill();
+
+    // Dot
+    ctx.beginPath();
+    ctx.arc(px, py, 5, 0, 2 * Math.PI);
+    ctx.fillStyle = CLR.point;
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Label
+    const lblX = px + (px > M.l + CW * 0.7 ? -10 : 10);
+    const lblY = py + (py < M.t + CH * 0.3 ? 18 : -18);
+    ctx.font = 'bold 10px "DM Mono", monospace';
+    ctx.textAlign = px > M.l + CW * 0.7 ? 'right' : 'left';
+    ctx.fillStyle = CLR.point;
+
+    // Background pill
+    const lbl1 = `Re = ${Re_pt < 1e6 ? (Re_pt/1e3).toFixed(1)+'k' : (Re_pt/1e6).toFixed(2)+'M'}`;
+    const lbl2 = `f = ${f_pt.toPrecision(4)}`;
+    const tw = Math.max(ctx.measureText(lbl1).width, ctx.measureText(lbl2).width);
+    const bx = ctx.textAlign === 'right' ? lblX - tw - 6 : lblX - 4;
+    ctx.fillStyle = 'rgba(245,242,236,0.92)';
+    ctx.strokeStyle = CLR.point;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx, lblY - 14, tw + 10, 30, 3);
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = CLR.point;
+    ctx.textAlign = 'left';
+    ctx.fillText(lbl1, bx + 5, lblY - 3);
+    ctx.fillText(lbl2, bx + 5, lblY + 10);
+  }
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── PIPE ROUGHNESS MATERIALS ───────────────────────────────────────────────
+const ROUGH_MATS = [
+  { name: 'Smooth (glass/plastic)', eps: 0,         note: 'ε ≈ 0 m' },
+  { name: 'Stainless steel',        eps: 0.000002,  note: 'ε = 0.002 mm' },
+  { name: 'Commercial steel',       eps: 0.000045,  note: 'ε = 0.045 mm' },
+  { name: 'Wrought iron',           eps: 0.000046,  note: 'ε = 0.046 mm' },
+  { name: 'Galvanized iron',        eps: 0.00015,   note: 'ε = 0.15 mm' },
+  { name: 'Copper / Brass',         eps: 0.0000015, note: 'ε = 0.0015 mm' },
+  { name: 'Cast iron',              eps: 0.00026,   note: 'ε = 0.26 mm' },
+  { name: 'Rubber (smoothed)',      eps: 0.00001,   note: 'ε = 0.01 mm' },
+  { name: 'Wood stave',             eps: 0.0005,    note: 'ε = 0.5 mm' },
+  { name: 'Concrete (smooth)',      eps: 0.0009,    note: 'ε = 0.9 mm' },
+  { name: 'Concrete (rough)',       eps: 0.009,     note: 'ε = 9 mm' },
+];
+
+(function initRoughMats() {
+  window.addEventListener('DOMContentLoaded', function () {
+    const grid = document.getElementById('rough-mat-grid');
+    if (!grid) return;
+    ROUGH_MATS.forEach(function(mat, idx) {
+      const btn = document.createElement('button');
+      btn.className = 'rough-mat-btn';
+      btn.dataset.idx = idx;
+      btn.innerHTML =
+        '<span class="mat-name">' + mat.name + '</span>' +
+        '<span class="mat-eps">' + mat.note + '</span>';
+      btn.onclick = (function(i, b) { return function() { selectRoughMat(i, b); }; })(idx, btn);
+      grid.appendChild(btn);
+    });
+  });
+})();
+
+function selectRoughMat(idx, btn) {
+  document.querySelectorAll('.rough-mat-btn').forEach(function(b) { b.classList.remove('active'); });
+  btn.classList.add('active');
+  const mat = ROUGH_MATS[idx];
+  document.getElementById('inp-eps').value = mat.eps;
+  document.getElementById('rough-note').textContent =
+    mat.name + '  |  ε = ' + mat.eps.toExponential(3) + ' m  (' + mat.note + ')';
+}
+
+// D_opt  OPTIMAL DIAMETER — ITERATIVE SOLVER
+// ═══════════════════════════════════════════════════════════════════════════
+
+function toggleDopt() {
+  const body   = document.getElementById('dopt-body');
+  const toggle = document.getElementById('dopt-toggle');
+  const open   = body.classList.toggle('show');
+  toggle.classList.toggle('open', open);
+}
+
+function calculateDopt() {
+  const errEl  = document.getElementById('dopt-error');
+  const card   = document.getElementById('dopt-result-card');
+  const resVal = document.getElementById('dopt-result-val');
+  const resRows= document.getElementById('dopt-result-rows');
+  const iterEl = document.getElementById('dopt-iter-note');
+  errEl.textContent = '';
+  card.classList.remove('show');
+
+  // ── Pull Q, rho, mu from the main calculator inputs ─────────────────────
+  // Flow condition: V mode → Q = V * A; Q mode → read directly
+  let Q, rho, mu;
+
+  // rho and mu from fluid properties section
+  rho = parseFloat(document.getElementById('inp-rho').value);
+  mu  = parseFloat(document.getElementById('inp-mu').value);
+
+  // Q: if flow mode is V, compute from velocity and geometry
+  if (flowMode === 'V') {
+    const V_main = parseFloat(document.getElementById('inp-V').value);
+    const geo = computeGeo();
+    if (isNaN(V_main) || !geo.A) {
+      errEl.textContent = 'Set Velocity V and geometry in the main calculator first.';
+      return;
+    }
+    Q = V_main * geo.A;   // Q = V * A
+  } else {
+    Q = parseFloat(document.getElementById('inp-Q').value);
+  }
+
+  // ── Cost parameters ───────────────────────────────────────────────────
+  const C1_raw = document.getElementById('dopt-C1').value;
+  if (!C1_raw) { errEl.textContent = 'Select an ANSI rating above to set C₁.'; return; }
+  const C1  = parseFloat(C1_raw);
+  const C2  = parseFloat(document.getElementById('dopt-C2').value);
+  const F   = parseFloat(document.getElementById('dopt-F').value);
+  const a   = parseFloat(document.getElementById('dopt-a').value);
+  const b   = parseFloat(document.getElementById('dopt-b').value);
+  const eta = parseFloat(document.getElementById('dopt-eta').value || 0.8);
+  const t   = parseFloat(document.getElementById('dopt-t').value   || 8760);
+  // n: use value from Cp fit if available, else from manual input, else default 1.5
+  const n_cp_el = document.getElementById('dopt-n-from-cp');
+  const n_cp    = n_cp_el && n_cp_el.value ? parseFloat(n_cp_el.value) : NaN;
+  const n   = !isNaN(n_cp) ? n_cp : parseFloat(document.getElementById('dopt-n').value || 1.5);
+
+  // Mass flow: use entered value or auto-compute as rho * Q
+  const m_input = parseFloat(document.getElementById('dopt-m').value);
+  const m = (!isNaN(m_input) && m_input > 0) ? m_input : rho * Q;
+
+  // ── Validate ────────────────────────────────────────────────────────────
+  if (isNaN(Q)   || Q   <= 0) { errEl.textContent = 'Set Q or V in the main calculator.'; return; }
+  if (isNaN(rho) || rho <= 0) { errEl.textContent = 'Set fluid density ρ in the main calculator.'; return; }
+  if (isNaN(mu)  || mu  <= 0) { errEl.textContent = 'Set dynamic viscosity μ in the main calculator.'; return; }
+
+  const params = {C1,C2,F,a,b,eta,t,n};
+  const missing = Object.entries(params).filter(([k,v]) => isNaN(v) || v <= 0).map(([k]) => k);
+  if (missing.length) {
+    errEl.textContent = 'Missing cost parameters: ' + missing.join(', ');
+    return;
+  }
+
+  // ── Iterative solver ────────────────────────────────────────────────────
+  // Formula:
+  //   D_opt = [ (40 * f * m^3 * C2 * t) / (n*(a+b)*(1+F)*C1*eta*pi^2*rho^2) ]^(1/(n+5))
+  //
+  // f depends on Re = (4*rho*Q) / (pi*mu*D)
+  // So we iterate: guess D → compute Re → compute f → recompute D → repeat.
+
+  const PI = Math.PI;
+  let D = 0.05;           // initial guess [m]
+  const TOL = 1e-9;
+  const MAX_ITER = 1000;
+  let iters = 0;
+  let converged = false;
+  let f_final = 0, Re_final = 0, regime = '';
+
+  while (iters < MAX_ITER) {
+    // Step 1: Reynolds number with current D
+    const Re = (4 * rho * Q) / (PI * mu * D);
+
+    // Step 2: friction factor (Darcy)
+    // Laminar: f = 64/Re
+    // Turbulent (Blasius): f = 0.316 * Re^(-0.25)  — valid for smooth pipes Re < 100,000
+    let f;
+    if (Re < 2300) {
+      f = 64 / Re;
+    } else {
+      f = 0.316 * Math.pow(Re, -0.25);   // Blasius
+    }
+
+    // Step 3: recompute optimal D from the formula
+    const numerator   = 40 * f * Math.pow(m, 3) * C2 * t;
+    const denominator = n * (a + b) * (1 + F) * C1 * eta * PI * PI * rho * rho;
+    const D_new = Math.pow(numerator / denominator, 1 / (n + 5));
+
+    Re_final = Re;
+    f_final  = f;
+    regime   = Re < 2300 ? 'Laminar' : 'Turbulent';
+
+    // Step 4: check convergence
+    if (Math.abs(D_new - D) < TOL) {
+      D = D_new;
+      converged = true;
+      break;
+    }
+
+    // Step 5: update D and continue
+    D = D_new;
+    iters++;
+  }
+
+  // ── Display result ──────────────────────────────────────────────────────
+  card.classList.add('show');
+
+  if (!converged) {
+    errEl.textContent = 'Warning: did not fully converge after ' + MAX_ITER + ' iterations. Last value used.';
+  }
+
+  // Final Re and V with converged D
+  const Re_conv = (4 * rho * Q) / (PI * mu * D);
+  const V_conv  = (4 * Q)  / (PI * D * D);
+  const regime_conv = Re_conv < 2300 ? 'Laminar' : (Re_conv <= 4000 ? 'Transitional' : 'Turbulent');
+  const rc = regime_conv === 'Laminar' ? 'dr-lam' : 'dr-turb';
+
+  resVal.textContent = D.toFixed(5) + ' m  (' + (D * 1000).toFixed(2) + ' mm)';
+
+  resRows.innerHTML =
+    '<div><span class="dr-key">From main calc </span>  <span class="dr-val">Q=' + Q.toExponential(3) + ' m³/s  ṁ=' + m.toFixed(4) + ' kg/s</span></div>' +
+    '<div><span class="dr-key">Velocity V     </span>  <span class="dr-val">' + V_conv.toFixed(4) + ' m/s</span></div>' +
+    '<div><span class="dr-key">Reynolds Re    </span>  <span class="dr-val">' + Re_conv.toExponential(4) + '</span></div>' +
+    '<div><span class="dr-key">Friction f     </span>  <span class="dr-val">' + f_final.toFixed(6) + '</span></div>' +
+    '<div><span class="dr-key">Flow regime    </span>  <span class="dr-val ' + rc + '">' + regime_conv.toUpperCase() + '</span></div>' +
+    '<div><span class="dr-key">Method         </span>  <span class="dr-val">' + (Re_conv < 2300 ? 'f = 64/Re' : 'Blasius f = 0.316·Re⁻⁰·²⁵') + '</span></div>';
+
+  iterEl.textContent = 'Converged in ' + iters + ' iteration' + (iters===1?'':'s') + '  |  tol = 1×10⁻⁹';
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // Cpt  ANNUALIZED TOTAL PIPING COST
+  // Cpt = C1*D^n*(a+b)  +  40*f*m^3*C2*t*(1+F) / (eta*pi^2*rho^2*D^5)
+  // ═══════════════════════════════════════════════════════════════════════
+  const cptCard = document.getElementById('cpt-card');
+  cptCard.classList.add('show');
+
+  // Convert C2 from $/kWh to $/J  (1 kWh = 3,600,000 J)
+  // The formula uses SI units throughout, so energy cost must be in $/J
+  // Actually keep C2 in $/kWh and t in hr/yr — energy term uses power [W]*t[hr]*C2[$/kWh]/1000
+  // Re-derive with consistent units:
+  //   Pumping power P = (dP * Q) / eta  [W]
+  //   dP = f*(L/D)*(rho*V^2/2)  but for cost we use the Dopt formula which gives:
+  //   Energy cost term = 40*f*m^3*C2*t*(1+F) / (eta*pi^2*rho^2*D^5)
+  //   where C2 [$/kWh] and t [hr/yr]  and energy is in [W.hr] = [W]*[hr]
+  //   To be dimensionally consistent with the published formula,
+  //   C2 must be in $/W.hr  =>  C2_Whr = C2_kWh / 1000
+
+  const C2_kWh = C2;                      // $/kWh as entered
+  const C2_Whr = C2_kWh / 1000.0;         // $/W.hr
+
+  // Pipe capital cost component  [$/yr]
+  const Cpt_pipe   = C1 * Math.pow(D, n) * (a + b);
+
+  // Pumping energy cost component  [$/yr]
+  const Cpt_energy = (40 * f_final * Math.pow(m, 3) * C2_Whr * t * (1 + F))
+                     / (eta * PI * PI * rho * rho * Math.pow(D, 5));
+
+  // Total annualized cost  [$/yr]
+  const Cpt_total  = Cpt_pipe + Cpt_energy;
+
+  // Format helper
+  const fmt = v => v >= 1e6 ? (v/1e6).toFixed(4)+' M' : v >= 1000 ? (v/1000).toFixed(4)+' k' : v.toFixed(4);
+
+  document.getElementById('cpt-total').textContent  = fmt(Cpt_total);
+  document.getElementById('cpt-pipe').textContent   = fmt(Cpt_pipe);
+  document.getElementById('cpt-energy').textContent = fmt(Cpt_energy);
+
+  // Ratio
+  const pct_pipe   = (Cpt_pipe   / Cpt_total * 100).toFixed(1);
+  const pct_energy = (Cpt_energy / Cpt_total * 100).toFixed(1);
+
+  document.getElementById('cpt-rows').innerHTML =
+    '<div><span class="ck">Dₒₕₜ used          </span>  <span class="cv">' + D.toFixed(5) + ' m  (' + (D*1000).toFixed(2) + ' mm)</span></div>' +
+    '<div><span class="ck">Pipe capital cost   </span>  <span class="cv">$' + Cpt_pipe.toFixed(2) + '/yr  (' + pct_pipe + '%)</span></div>' +
+    '<div><span class="ck">Pumping energy cost </span>  <span class="cv">$' + Cpt_energy.toFixed(2) + '/yr  (' + pct_energy + '%)</span></div>' +
+    '<div><span class="ck">Total Cₚₜ          </span>  <span class="cv">$' + Cpt_total.toFixed(2) + '/yr</span></div>' +
+    '<div><span class="ck">C₂ used             </span>  <span class="cv">$' + C2_kWh.toFixed(3) + '/kWh  = $' + C2_Whr.toExponential(4) + '/W·hr</span></div>';
+}
+
+// Allow Enter key to trigger calculation
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') calculate();
+});
+</script>
+</body>
+</html>
